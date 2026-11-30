@@ -59,6 +59,23 @@ There is no universal requirement to have at least five steps or at most nine. G
 
 Each step should have a clear purpose. Closely related small actions can share a step. Include the commands, location and feedback the reader needs; do not number every click. See [Google's procedure guidance](https://developers.google.com/style/procedures).
 
+Numbered steps imply a required sequence. Do not split form fields that can be filled in any order into separate numbered steps, or the draft ends up contradicting its own numbering:
+
+```markdown
+<!-- Common draft anti-pattern: forcing unordered form fields into numbered steps -->
+1. Enter the connection name (required)
+   This is step 1, though it does not have to be first and can also be last—you need to fill in the connection name because it is the first required field.
+```
+
+Group fields from the same form into a single step with bullets or a table so the layout itself communicates that order does not matter:
+
+```markdown
+<!-- Revised -->
+2. Fill in the connection details (in any order):
+   - **Connection name** (required): 1–64 characters to identify this instance.
+   - **Host and port** (required): for example, `192.0.2.10:3306`.
+```
+
 ### Make verification executable {#anatomy-verification}
 
 Provide a command or UI location and its expected result. A sample success log is insufficient without the program that produces it.

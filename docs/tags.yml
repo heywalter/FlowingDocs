@@ -1,3 +1,9 @@
+ai-collaboration:
+  label: "AI 协作"
+  permalink: /ai-collaboration
+api-docs:
+  label: "接口与生成文档"
+  permalink: /api-docs
 architecture:
   label: "架构设计"
   permalink: /architecture
@@ -7,12 +13,18 @@ asciidoc:
 concept-topics:
   label: "概念文档"
   permalink: /concept-topics
+content-maintenance:
+  label: "内容维护"
+  permalink: /content-maintenance
 content-reuse:
   label: "内容复用"
   permalink: /content-reuse
 data-dictionaries:
   label: "数据字典"
   permalink: /data-dictionaries
+diagrams:
+  label: "图表资产"
+  permalink: /diagrams
 dita:
   label: "DITA"
   permalink: /dita
@@ -25,12 +37,24 @@ documentation-engineering:
 docusaurus:
   label: "Docusaurus"
   permalink: /docusaurus
+editors:
+  label: "写作工具"
+  permalink: /editors
+git-workflow:
+  label: "Git 协作"
+  permalink: /git-workflow
+information-architecture:
+  label: "信息架构"
+  permalink: /information-architecture
 information-design:
   label: "信息设计"
   permalink: /information-design
 layout-components:
   label: "组件设计"
   permalink: /layout-components
+localization:
+  label: "多语言本地化"
+  permalink: /localization
 markup-languages:
   label: "标记语言"
   permalink: /markup-languages
@@ -40,6 +64,12 @@ mental-models:
 mysql:
   label: "MySQL"
   permalink: /mysql
+offline-export:
+  label: "离线导出"
+  permalink: /offline-export
+pandoc:
+  label: "Pandoc"
+  permalink: /pandoc
 parameter-contracts:
   label: "参数契约"
   permalink: /parameter-contracts
@@ -49,6 +79,12 @@ quality-gates:
 reference-topics:
   label: "参考文档"
   permalink: /reference-topics
+release-notes:
+  label: "发版说明"
+  permalink: /release-notes
+search-seo:
+  label: "搜索与可发现性"
+  permalink: /search-seo
 sop-standards:
   label: "SOP规范"
   permalink: /sop-standards
@@ -64,6 +100,12 @@ technical-writing:
 tooling-tradeoffs:
   label: "工具选型"
   permalink: /tooling-tradeoffs
+troubleshooting:
+  label: "故障排查"
+  permalink: /troubleshooting
 user-experience:
   label: "用户体验"
   permalink: /user-experience
+version-control:
+  label: "版本管理"
+  permalink: /version-control

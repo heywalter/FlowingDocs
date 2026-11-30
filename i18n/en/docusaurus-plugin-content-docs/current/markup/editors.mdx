@@ -1,0 +1,156 @@
+---
+title: "Writing environments and editors: choose by role and format"
+sidebar_label: Writing environments and editors
+sidebar_position: 2
+description: "Compare VS Code, Cursor, Trae, JetBrains IDEs, Typora, Obsidian, Web IDEs and XML tools by role and format, plus preview limits and conventions."
+keywords:
+  - Markdown Editors
+  - VS Code
+  - Cursor
+  - Trae
+  - Obsidian
+  - Typora
+  - Docs-as-Code
+  - Writing Environment
+image: /img/flowingdocs.png
+tags:
+  - editors
+  - tooling-tradeoffs
+  - markup-languages
+  - docs-as-code
+---
+
+import EditorRecommender from '@site/src/components/DocsWorkflow/EditorRecommender';
+import RenderDivergenceDiagram from '@site/src/components/DocsWorkflow/RenderDivergenceDiagram';
+
+Personal comfort matters when picking an editor, but so does how files behave after they enter the repository. Wikilinks and vault-wide attachment directories work fine in a local note app and then break once files are built by a static site generator or exported to PDF.
+
+This page compares editing setups by contributor role and source format, shows why local previews diverge from published output, and lists optional conventions for multi-author repositories.
+
+## Narrow by contributor role and source format {#choose-by-scenario}
+
+Common editing setups and trade-offs by contributor role and repository source format:
+
+<EditorRecommender locale="en" />
+
+## Comparing four common setups {#four-paths}
+
+### 1. Code editors: VS Code / Cursor / Trae and JetBrains IDEs {#ide-path}
+
+When documentation lives in Git alongside product code, code editors keep context switching low because search, diffs, terminal commands and branches stay in one place. AI-enabled VS Code derivatives such as Cursor and Trae can also check parameter names, terminology and links directly against the codebase, though product claims still need verification against actual behavior.
+
+- **Best fit:** developer-led repos, or writers who submit PRs and run local previews directly.
+- **JetBrains IDEs (IntelliJ IDEA, WebStorm, etc.):** if your team already uses JetBrains, its built-in Markdown preview and mature AsciiDoc plugin cover most workflows without adding another editor.
+- **Extensions (VS Code ecosystem):** keep the list small: side-by-side preview, relative image pasting, and optional linting (`markdownlint`, [Vale](https://vale.sh/)). Add the official AsciiDoc extension for AsciiDoc repositories.
+- **Trade-off:** non-engineering teammates may need help setting up Git, Node.js and plugins locally.
+
+If contributors share VS Code, Cursor or Trae, list recommended extensions in `.vscode/extensions.json`:
+
+```json
+{
+  "recommendations": [
+    "davidanson.vscode-markdownlint",
+    "chrischinchilla.vale-vscode",
+    "asciidoctor.asciidoctor-vscode"
+  ]
+}
+```
+
+### 2. Dedicated writing apps: Typora and Obsidian {#wysiwyg-path}
+
+Live-rendered editors and local knowledge vaults are comfortable for long-form drafting, but they need a few setting changes before files go into a Docs-as-Code repo:
+
+| Tool | Strengths | Common repository caveats |
+| --- | --- | --- |
+| **Typora** | Clean live rendering, convenient table editing, built-in Pandoc single-file PDF/Word export | Default image insertion can write machine-local paths; extended syntax (highlights, underline, custom footnotes) may not match the site build |
+| **Obsidian** | Strong multi-file navigation, search and research organization | Defaults to `[[wikilinks]]` and a global attachment folder, causing broken links and missing assets in Docusaurus or MkDocs |
+
+If writers draft in Obsidian, disable Wikilinks in favor of standard relative Markdown links and store new attachments in a subfolder beside the current file. Configure Typora's image path the same way.
+
+### 3. Browser access for non-engineers: Web IDEs and drafting bridges {#browser-path}
+
+Product managers, support engineers and legal reviewers often only need to clarify a limit or revise wording. Requiring a full local setup slows down these contributions.
+
+- **Small edits:** keep an “Edit this page” link on published docs pointing to GitHub or GitLab web editing (or `github.dev` / GitLab Web IDE) so edits turn directly into PRs.
+- **Frequent non-developer editing:** evaluate Git-backed content editors such as [Decap CMS](https://decapcms.org/) or [TinaCMS](https://tina.io/) that commit changes back to the repository.
+- **Drafting bridge:** allow early review in Google Docs or Notion, then have a doc owner normalize the text into Git. Avoid pasting rich text directly into source files, as clipboards carry inline `<span style="...">` tags, smart quotes and temporary image URLs.
+
+### 4. Structured XML tools: Oxygen XML and peers {#structured-path}
+
+If your product line uses [DITA](./index.mdx?syntax=dita&exercise=intro) to assemble multiple manuals and shared topics, hand-editing XML tags in a generic editor is slow and error-prone. Plan for schema-aware tools (such as Oxygen XML Editor or Author) and a browser-based review interface for subject-matter experts.
+
+## Why local previews differ from published output {#preview-divergence}
+
+Editor preview panes, GitHub's web viewer and static site generators each support a different set of Markdown extensions:
+
+<RenderDivergenceDiagram locale="en" />
+
+The reliable check for whether syntax belongs in the repository is whether your target publishing and export tools parse it, including both the web build and any [offline PDF or Word pipeline](../publishing/offline-export.mdx).
+
+## Optional source conventions for multi-author repos {#repo-baseline}
+
+If Docs-as-Code separates content from styling (leaving fonts, spacing and colors to web themes or export templates), why do some repositories still include `.editorconfig` or `markdownlint`?
+
+These files do not control visual styling. They keep plain-text source files consistent across multiple authors and operating systems:
+
+1. **Avoid noisy Git diffs:** Windows defaults to `CRLF` while macOS and Linux use `LF`, and editors handle list indentation differently. Consistent line endings keep a one-sentence edit from marking the whole file as changed.
+2. **Catch pasted inline styles:** pasting from browsers, Word or collaborative docs often injects `<span style="...">` or stray `<div>` wrappers that interfere with site CSS and Word templates.
+3. **Keep heading levels sequential:** jumping from `#` straight to `####` breaks auto-generated sidebars, PDF bookmarks and Word outlines.
+
+:::tip When to add these files and when to skip them
+Solo maintainers and small teams can skip `markdownlint` at first. Keeping Markdown semantic (no pasted inline styles) and storing images on relative paths covers most cases. Add the configs below once multiple contributors or operating systems start causing diff noise.
+:::
+
+### 1. Consistent encoding and line endings (`.editorconfig`) {#editorconfig}
+
+```ini
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{md,mdx}]
+indent_style = space
+indent_size = 2
+trim_trailing_whitespace = false
+```
+
+Keeping trailing spaces in Markdown avoids removing intentional two-space line breaks; if your team does not use two-space breaks, set `trim_trailing_whitespace = true` for all files.
+
+### 2. Checking heading levels and raw HTML (`.markdownlint.jsonc`, optional) {#markdownlint}
+
+Enable only the rules that protect structure and content/style separation:
+
+```json
+{
+  "default": true,
+  "MD013": false,
+  "MD024": { "siblings_only": true },
+  "MD033": {
+    "allowed_elements": ["details", "summary", "Tabs", "TabItem"]
+  },
+  "MD041": false
+}
+```
+
+- Disable `MD013` (line-length cap) so long URLs and paragraphs are not forcibly wrapped;
+- Scope `MD024` to sibling headings so repeated subsection titles (like “Example”) remain valid in different sections;
+- Use `MD033` to allowlist deliberate HTML/JSX tags (`details`, `Tabs`) while catching pasted inline styles;
+- Disable `MD041` when documents declare their top-level title in YAML Front Matter.
+
+### 3. Asset paths and preview verification {#asset-paths}
+
+- **Keep images on relative paths or in a defined static folder:** avoid local paths (`C:\Users\...`, `/Users/...`) and expiring chat-app URLs.
+- **Verify against the real build:** use editor preview while drafting text, then check tables, notices, components and links in the local dev server (`pnpm start`) or PR preview URL.
+
+## Review checklist {#checklist}
+
+- Do non-engineering reviewers have a simple browser path to edit text or leave feedback?
+- Are editor-specific features (wikilinks, custom callouts, local image paths) normalized before merge?
+- Does the source stay semantic without pasted inline styles from browsers or Word?
+- Are syntax checks aligned with every target channel (web site and offline PDF/Word)?
+
+Next: see [diagrams, screenshots and terminal demos](./visual-assets.mdx) for maintainable visuals, or explore [version control and Git collaboration](../workflow/index.mdx).

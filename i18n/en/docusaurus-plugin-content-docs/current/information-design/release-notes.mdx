@@ -1,0 +1,86 @@
+---
+title: "Release notes and migration: organize changes for upgrades"
+sidebar_label: Release Notes
+sidebar_position: 6
+description: "Separate internal commit logs from user release notes, place breaking changes and migration diffs first, and state upgrade and rollback limits clearly."
+keywords:
+  - Release Notes
+  - Changelog
+  - Migration Guide
+  - Breaking Changes
+  - Upgrade Path
+  - Technical Writing
+image: /img/flowingdocs.png
+tags:
+  - release-notes
+  - information-design
+  - parameter-contracts
+  - user-experience
+---
+
+import ReleaseNoteTransformer from '@site/src/components/DocsWorkflow/ReleaseNoteTransformer';
+
+Release notes help readers decide whether and how to upgrade. Most readers look for three things: what new behavior is available, whether upgrading affects existing configurations or integrations, and what changes are required before or after upgrading.
+
+An automated `git log` dump includes internal refactors, dependency bumps and test updates. It is useful for maintainers, but rarely serves as user-facing release notes on its own.
+
+## Commit logs are source material; release notes guide upgrades {#changelog-vs-release-notes}
+
+Tools based on Conventional Commits or GitHub auto-generated PR lists help gather everything that shipped, while editing and filtering make the list useful to operators.
+
+Compare a raw commit dump with edited release notes for the same release:
+
+<ReleaseNoteTransformer locale="en" />
+
+Three editorial rules keep release notes concise:
+
+1. **Filter out internal-only commits:** test additions, CI changes, formatting sweeps and internal refactors with no external effect do not belong in user release notes.
+2. **Describe visible impact:** rewrite “adjusted idle socket cleanup” as “fixed a socket leak after `query_timeout` that could gradually exhaust the connection pool.”
+3. **Place breaking changes first:** put default shifts, removed options and incompatible API changes at the top so they are not missed below minor fixes.
+
+## Four facts to include for breaking changes {#breaking-changes}
+
+Whenever a release changes default behavior, rejects older config syntax, alters API fields or drops platform support, cover four points:
+
+| Element | What to state | Example |
+| --- | --- | --- |
+| **Who is affected** | Conditions required to encounter the change, so unaffected users can move on | 1.x deployments using plaintext connections without an explicit `ssl_mode` |
+| **Old vs new behavior** | Exact behavioral change | Default changed from `PREFERRED` to `REQUIRED`; unencrypted connections are rejected |
+| **Migration step** | Specific config, command or code update | Deploy client certificates, or set `ssl_mode = PREFERRED` explicitly |
+| **Rollback limit** | Whether downgrading binaries works directly if an upgrade fails | Binary downgrade works if system tables were not upgraded; otherwise restore from backup |
+
+When configuration keys or code change, a short before/after diff is usually clearer than a paragraph of explanation:
+
+```diff
+  [client]
+  host = 192.0.2.10
+- # 1.x allowed plaintext fallback by default
++ # 2.0 requires explicit opt-in if certs are not deployed yet:
++ ssl_mode = PREFERRED
+```
+
+## Use a separate migration guide for major upgrades {#migration-guide}
+
+Patch releases (`2.1.1 → 2.1.2`) usually need only a short list of fixes. For major releases or storage-format changes, follow the pattern in [PostgreSQL Release Notes](https://www.postgresql.org/docs/current/release.html) (which leads every major release with “Migration to Version X”) and pair it with a dedicated migration [procedure](./task.md) covering:
+
+1. **Supported upgrade paths:** whether `1.6` can upgrade directly to `2.0` or must pass through `1.8`;
+2. **Mixed-version compatibility:** which new features stay disabled during a rolling upgrade until all nodes match;
+3. **Pre-upgrade checks:** read-only scripts that flag deprecated options before maintenance starts;
+4. **Point of no return:** the exact step after which rolling back requires restoring from backup instead of replacing binaries.
+
+## List known issues instead of generic summaries {#known-issues}
+
+Lines like “improved performance and fixed minor bugs” do not help readers plan an upgrade.
+
+- When reporting performance changes, note the workload and conditions (see [scoping limits in concept docs](./concept.md#resource-boundary));
+- When a known defect remains open with a workaround, document its conditions under **Known Issues** so readers do not spend time diagnosing it independently.
+
+## Review checklist {#checklist}
+
+- Are breaking changes, default shifts and deprecations placed at the top?
+- Does each item describe visible user impact, with internal refactors and test commits omitted?
+- Do required config or code changes include before/after examples?
+- For major releases, are supported paths, compatibility windows and rollback limits documented?
+- Have vague summaries (“various improvements and fixes”) been removed?
+
+Next: review existing pages with the [author checklist](./index.mdx#scorecard), or see [version control and Git collaboration](../workflow/index.mdx) for maintaining multiple versions.

@@ -1,0 +1,99 @@
+---
+title: "Code-generated documentation: syncing APIs, CLIs, and configs"
+sidebar_label: Generated API and config docs
+sidebar_position: 3
+description: "Separate schema-generated field tables from authored guides, compare spec-first and code-first flows, and prevent regeneration overwriting prose."
+keywords:
+  - Generated API Documentation
+  - OpenAPI
+  - JSON Schema
+  - CLI Documentation
+  - Single Source of Truth
+  - Documentation Engineering
+image: /img/flowingdocs.png
+tags:
+  - api-docs
+  - parameter-contracts
+  - tooling-tradeoffs
+  - documentation-engineering
+---
+
+import CodeSyncExplorer from '@site/src/components/DocsWorkflow/CodeSyncExplorer';
+
+Copying dozens of HTTP fields, CLI flags or configuration keys into Markdown tables by hand leads to stale defaults and lingering removed options within a few releases. At the other extreme, dumping raw code comments or an OpenAPI file onto a page leaves readers guessing which endpoint to call first and whether retries are safe.
+
+This page covers what to generate from schemas or code, what still needs human authoring, and how to keep regeneration from overwriting manual explanations.
+
+## What generation covers and what still needs human context {#auto-vs-human}
+
+Using a backup creation endpoint as an example, compare a generated field table alone against pairing it with authored operational notes:
+
+<CodeSyncExplorer locale="en" />
+
+A practical split follows whether the fact already exists as structured data in code or schemas:
+
+| Subject | Generate automatically | Author by hand |
+| --- | --- | --- |
+| **HTTP / RPC APIs** | Paths, field types, required flags, enums and response shapes (OpenAPI / Protobuf) | Authentication setup, call ordering across endpoints, idempotency, concurrency rules and error recovery |
+| **Configuration files** | Option names, types, defaults and min/max bounds (JSON Schema / struct tags) | Impact on active sessions, restart requirements and workload trade-offs (see [reference requirements](../information-design/reference.md#zero-ambiguity)) |
+| **CLI tools** | Subcommands, flags, shorthands and defaults (Cobra / Clap command trees) | Common multi-step examples, piping patterns and prerequisites for destructive flags |
+
+## Spec-first versus code-first {#spec-vs-code-first}
+
+Generated reference docs usually follow one of two workflows depending on where the contract lives:
+
+### 1. Spec-first {#spec-first}
+
+Teams maintain standalone `openapi.yaml`, `schema.json` or `.proto` files first, generating server stubs, SDKs and reference docs from that contract.
+
+- **Strengths:** backend, frontend, QA and writers work from one reviewable file; field descriptions stay centralized with clean Git diffs.
+- **Cost:** CI must verify that server implementations match the spec so engineers do not bypass the contract.
+
+### 2. Code-first {#code-first}
+
+Types, annotations or struct tags in application code hold the metadata, exporting OpenAPI / JSON Schema or Markdown at build time (via TypeDoc, Sphinx, OpenAPI annotations or `cobra/doc`).
+
+- **Strengths:** low setup overhead for single-language services; engineers update types and adjacent doc comments in the same file.
+- **Cost:** source comments get unwieldy when stuffed with multi-paragraph tutorials, and logic changes can still leave adjacent comments stale without review.
+
+## Keep generated files separate from authored prose {#avoid-overwrite}
+
+A frequent problem in hybrid setups is editing a generated `.md` file by hand, only to have the next script run overwrite the changes. Three practices avoid collisions:
+
+1. **Isolate generated output in a dedicated folder with a header comment**
+   Write generated CLI or config tables into `docs/reference/generated/` with a top-of-file comment noting the source script.
+2. **Compose human guides around generated artifacts**
+   Keep task guides (“Configuring automated backups”) in hand-authored `docs/guides/` pages that link to or import generated parameter tables rather than editing generated files inline.
+3. **Verify both modified and newly generated files in CI**
+   `git diff --exit-code` checks only tracked files—if a new endpoint or CLI command generates a brand-new `.md` file that the author forgot to commit, `git diff` still passes. Check `git status --porcelain --untracked-files=all` after re-running the generator:
+
+   ```bash
+   set -euo pipefail
+   # Replace with your repository's documentation generator script
+   node scripts/generate-config-docs.mjs
+   if [ -n "$(git status --porcelain --untracked-files=all docs/reference/generated/)" ]; then
+     git status --short docs/reference/generated/
+     git diff docs/reference/generated/
+     exit 1
+   fi
+   ```
+
+   That catches both stale default values in existing tables and newly added reference files omitted from the commit.
+
+## Weighing interactive API explorers against plain Markdown {#rendering-choices}
+
+Two rendering approaches are common on static documentation sites:
+
+- **Interactive API explorers** (such as [Scalar](https://scalar.com/), [Redoc](https://redocly.com/redoc) or Docusaurus OpenAPI plugins): convenient for browsing nested schemas and testing requests in the browser, though heavy client-side views do not convert directly into clean [offline PDF or Word manuals](./offline-export.mdx).
+- **Scripted Markdown tables:** converting JSON Schema or OpenAPI into standard GFM tables and code blocks skips interactive request builders, while building quickly, indexing cleanly in site search and exporting directly to PDF, Word and plain-text feeds.
+
+Teams that need both online exploration and offline manuals can keep a single `openapi.yaml`, render an interactive explorer on the website, and generate print-friendly tables from the same spec during release builds.
+
+## Review checklist {#checklist}
+
+- Do API fields, CLI flags and config defaults trace back to one canonical schema or code source?
+- Are generated files isolated so re-running scripts never overwrites hand-authored guides?
+- Does CI verify that generated reference docs stay in sync with code or schema changes?
+- Alongside generated field tables, did you document call order, async behavior, concurrency limits and common errors?
+
+Next: continue to [search, SEO, and AI-readable delivery](./search-and-ai.mdx) for site search and `llms.txt` exports, or revisit [reviews and automated checks](../workflow/review-and-ci.mdx).

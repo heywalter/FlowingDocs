@@ -3,12 +3,76 @@
     "message": "Next",
     "description": "The label for version current"
   },
-  "sidebar.tutorialSidebar.category.文档标记语言": {
-    "message": "Document markup",
-    "description": "The label for the category 文档标记语言 in sidebar tutorialSidebar"
+  "sidebar.tutorialSidebar.category.规划与信息架构": {
+    "message": "Planning and architecture",
+    "description": "The label for the category 规划与信息架构 in sidebar tutorialSidebar"
+  },
+  "sidebar.tutorialSidebar.category.规划与信息架构.link.generated-index.title": {
+    "message": "Planning and architecture",
+    "description": "The generated-index page title for category '规划与信息架构' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.规划与信息架构.link.generated-index.description": {
+    "message": "Shape sidebar structure, stable URLs and engineering fact-finding before drafting.",
+    "description": "The generated-index page description for category '规划与信息架构' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.写作与标记语言": {
+    "message": "Writing and markup",
+    "description": "The label for the category 写作与标记语言 in sidebar tutorialSidebar"
+  },
+  "sidebar.tutorialSidebar.category.写作与标记语言.link.generated-index.title": {
+    "message": "Writing and markup",
+    "description": "The generated-index page title for category '写作与标记语言' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.写作与标记语言.link.generated-index.description": {
+    "message": "Choose markup formats, editing environments and maintainable visual assets.",
+    "description": "The generated-index page description for category '写作与标记语言' in sidebar 'tutorialSidebar'"
   },
   "sidebar.tutorialSidebar.category.信息表达": {
     "message": "Information design",
     "description": "The label for the category 信息表达 in sidebar tutorialSidebar"
+  },
+  "sidebar.tutorialSidebar.category.信息表达.link.generated-index.title": {
+    "message": "Information design",
+    "description": "The generated-index page title for category '信息表达' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.信息表达.link.generated-index.description": {
+    "message": "Find the topic you need: missing facts, concepts, procedures, reference, troubleshooting and release notes.",
+    "description": "The generated-index page description for category '信息表达' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.协作与版本管理": {
+    "message": "Workflow and versioning",
+    "description": "The label for the category 协作与版本管理 in sidebar tutorialSidebar"
+  },
+  "sidebar.tutorialSidebar.category.协作与版本管理.link.generated-index.title": {
+    "message": "Workflow and versioning",
+    "description": "The generated-index page title for category '协作与版本管理' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.协作与版本管理.link.generated-index.description": {
+    "message": "Multi-author documentation workflows: Git collaboration, reviews and CI checks, AI repository rules and localization parity.",
+    "description": "The generated-index page description for category '协作与版本管理' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.发布与交付": {
+    "message": "Publishing and delivery",
+    "description": "The label for the category 发布与交付 in sidebar tutorialSidebar"
+  },
+  "sidebar.tutorialSidebar.category.发布与交付.link.generated-index.title": {
+    "message": "Publishing and delivery",
+    "description": "The generated-index page title for category '发布与交付' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.发布与交付.link.generated-index.description": {
+    "message": "Deliver one documentation source across static sites, offline PDF/Word, generated APIs/configs, search/AI exports and gated hosting.",
+    "description": "The generated-index page description for category '发布与交付' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.维护与演进": {
+    "message": "Maintenance and evolution",
+    "description": "The label for the category 维护与演进 in sidebar tutorialSidebar"
+  },
+  "sidebar.tutorialSidebar.category.维护与演进.link.generated-index.title": {
+    "message": "Maintenance and evolution",
+    "description": "The generated-index page title for category '维护与演进' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.维护与演进.link.generated-index.description": {
+    "message": "Long-term work after launch: reader feedback, periodic audits, feature deprecation and legacy migration.",
+    "description": "The generated-index page description for category '维护与演进' in sidebar 'tutorialSidebar'"
   }
 }

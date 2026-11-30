@@ -24,9 +24,10 @@ import DocsHealthScorecard from '@site/src/components/InformationDesign/DocsHeal
 
 | 当前问题 | 去哪里看 |
 | --- | --- |
+| 几十篇文档目录越来越乱？ | [整站目录与 URL 规划](../planning/index.mdx) |
 | 格式能否表达合并表格或共享片段？ | [标记语言对照](../markup/index.mdx) |
-| 背景、步骤和参数混在了一起？ | [概念说明](./concept.md)、[操作步骤](./task.md)、[参数参考](./reference.md) |
-| 编辑器里正常，发布后变了样？ | [发布工具与扩展语法](../publishing/index.md) |
+| 背景、步骤、参数和排错混在了一起？ | [概念说明](./concept.md)、[操作步骤](./task.md)、[参数参考](./reference.md)、[故障排查](./troubleshooting.mdx)、[发版说明](./release-notes.mdx) |
+| 编辑器里正常，发布或导出后变了样？ | [发布工具与扩展语法](../publishing/index.md)、[离线导出 PDF / Word](../publishing/offline-export.mdx) |
 
 这几类内容可以按需查阅。同一事实可以出现在不同文档里，但组织方式应围绕读者当前的问题。
 
@@ -142,7 +143,7 @@ query_timeout: 30
 
 构建失败、内部链接缺失和固定术语写法适合交给工具。技术结论是否成立、读者能否完成任务，还需要审阅和实际验证。
 
-### 用规则提醒需要复核的措辞
+### 用规则提醒需要复核的措辞 {#prose-rules}
 
 例如可以用 [Vale](https://vale.sh/) 提醒作者检查“立即生效”。它只能找到词语，不能判断上下文已经解释清楚，更不能推断数据库行为。
 
@@ -172,7 +173,7 @@ tokens:
 
 中文审校也可评估 [DocSifter](https://github.com/heywalter/docsifter)。工具的提示和 AI 建议都应结合上下文处理。
 
-### 一个可以放进本站的构建检查
+### 一个可以放进本站的构建检查 {#repo-check}
 
 以下示例适用于本仓库的 `package.json`、锁文件和 `check:docs-links` 脚本。新项目需要换成自己的版本和命令。它构建站点并检查生成后的文档内链；不包含产品行为验证或公网部署。
 
@@ -213,6 +214,6 @@ jobs:
       - run: pnpm check:docs-links
 ```
 
-这是可采用的工作流示例，是否将它设为合并必需条件，需要在实际仓库里配置并验证。不要把“能构建”当成“所有内容正确”。
+这是可采用的工作流示例，是否将它设为合并必需条件，需要在实际仓库里配置并验证。不要把“能构建”当成“所有内容正确”。需要进一步划分合并阻塞项、定时外链巡检和代码示例校验时，见[评审与自动化检查](../workflow/review-and-ci.mdx)。
 
-继续阅读：[操作说明的完整小例子](./task.md#example)、[参数参考](./reference.md)或[发布工具的取舍](../publishing/index.md)。
+继续阅读：[操作说明的完整小例子](./task.md#example)、[参数参考](./reference.md)、[发布工具的取舍](../publishing/index.md)，或通过[生活中的信息设计陷阱案例](/blog/interesting-information-design-traps/)看日常场景里的信息传达问题。

@@ -1,8 +1,10 @@
 {
-  "label": "静态站点生成器",
-  "position": 4,
+  "label": "发布与交付",
+  "position": 6,
   "link": {
-    "type": "doc",
-    "id": "publishing/index"
+    "type": "generated-index",
+    "slug": "/category/publishing",
+    "title": "发布与交付",
+    "description": "把同一套文档源内容交付给不同场景：静态站点、离线 PDF/Word、代码生成文档、搜索/AI 交付与私有部署访问控制。"
   }
 }

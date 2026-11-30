@@ -1,0 +1,168 @@
+---
+title: "Offline delivery: exporting Markdown to PDF and Word"
+sidebar_label: PDF and Word export
+sidebar_position: 2
+description: "Compare Pandoc, Typst/Quarto, HTML+CSS Paged Media and native publishing toolchains, explain how custom styling works, and list common single-source caveats."
+keywords:
+  - Markdown to PDF
+  - Markdown to Word
+  - Pandoc
+  - reference-doc
+  - Typst
+  - Quarto
+  - CSS Paged Media
+  - Offline Documentation
+image: /img/flowingdocs.png
+tags:
+  - offline-export
+  - pandoc
+  - tooling-tradeoffs
+  - documentation-engineering
+---
+
+import MultiFormatPreview from '@site/src/components/DocsWorkflow/MultiFormatPreview';
+import ExportPipelineDiagram from '@site/src/components/DocsWorkflow/ExportPipelineDiagram';
+
+Online documentation sites handle search and frequent updates well, yet air-gapped deployments, project handoffs and compliance archives still require offline PDFs and often editable Word (`.docx`) files.
+
+Printing a web page directly to PDF from a browser often drops inactive tab panels, clips long code lines and breaks tables awkwardly. This page compares common export paths, explains where custom styling applies, and notes compatibility issues to handle in advance.
+
+## How one source converts across formats {#degradation-demo}
+
+Web pages are interactive canvases, PDFs use fixed-size pages, and Word relies on named paragraph and table styles. Below is how one source containing a notice, `<Tabs>`, `<details>` and a table converts across formats:
+
+<MultiFormatPreview locale="en" />
+
+## Comparing four offline export toolchains {#compare-approaches}
+
+Two questions narrow the options quickly: whether recipients need editable `.docx` files, and who will maintain the layout templates.
+
+| Approach | Representative tools | Custom styling | Best fit | Maintenance work |
+| --- | --- | --- | --- | --- |
+| **Pandoc pipeline** | [Pandoc](https://pandoc.org/) + Lua filters | **Word:** `--reference-doc=template.docx`; **PDF:** XeLaTeX / LuaLaTeX or Typst | Generating editable `.docx` files or scripting multi-chapter exports from Markdown | Non-standard extensions (`:::note`, `<Tabs>`) need Lua filters or preprocessing |
+| **Modern typesetting** | [Typst](https://typst.app/), [Quarto](https://quarto.org/) | Lightweight Typst templates; Quarto configures HTML / PDF / Word in `_quarto.yml` | Controlled PDF typography, covers, cross-references and fast builds | Requires learning a template syntax; interactive MDX still needs preprocessing |
+| **HTML + CSS Paged Media** | [Playwright](https://playwright.dev/) (`page.pdf()`), [Paged.js](https://pagedjs.org/), [WeasyPrint](https://weasyprint.org/), [Prince](https://www.princexml.com/) | `@page` and `@media print` CSS for margins, headers, footers and breaks | Web-oriented teams reusing site CSS, syntax highlighting and Mermaid diagrams | Complex cross-page tables and page references require tuning; weak path to `.docx` |
+| **Native publishing formats** | [Asciidoctor PDF](https://docs.asciidoctor.org/pdf-converter/latest/), [DITA-OT](https://www.dita-ot.org/) | YAML theme files (Asciidoctor) or XSL-FO / CSS Paged Media (DITA-OT) | Existing AsciiDoc or DITA repositories needing multi-manual assembly and conditional editions | Tied to the upstream markup toolchain; heavy for small plain-Markdown repos |
+
+## Where custom styling fits in the pipeline {#styling-architecture}
+
+To keep content separate from styling, avoid embedding manual formatting in Markdown prose. Split export into three layers: source content, syntax conversion and reusable templates.
+
+<ExportPipelineDiagram locale="en" />
+
+With those layers separated, changing cover art, adjusting typography or revising a parameter description happens in one place instead of across dozens of source files.
+
+## Practical styling methods {#hands-on-methods}
+
+### 1. Custom Word (`.docx`) styling with Pandoc {#pandoc-word}
+
+Pandoc styles Word output by mapping headings, body text, code blocks and tables onto named styles in a `--reference-doc` file:
+
+1. **Extract Pandoc's default reference template:**
+
+   ```bash
+   pandoc -o custom-reference.docx --print-default-data-file reference.docx
+   ```
+
+2. **Edit the Style Gallery instead of inline text:** open `custom-reference.docx` in Word, adjust `Heading 1–4`, `Body Text`, `Source Code`, `Block Text` and `Table` styles, set headers, footers and page numbers, then save.
+3. **Export chapters with a table of contents and your template:**
+
+   ```bash
+   pandoc chapter1.md chapter2.md \
+     --from=gfm+fenced_divs \
+     --toc --toc-depth=3 \
+     --number-sections \
+     --reference-doc=custom-reference.docx \
+     -o manual.docx
+   ```
+
+4. **Map custom notices with a Lua filter:** if your Word template defines a `Callout Box` style, map fenced blocks to that style during conversion:
+
+   ```lua
+   -- callout.lua: map ::: {.warning} divs to a named Word style
+   function Div(el)
+     if el.classes:includes("warning") or el.classes:includes("note") then
+       el.attributes["custom-style"] = "Callout Box"
+       return el
+     end
+   end
+   ```
+
+   Pass `--lua-filter=callout.lua` so the exported `.docx` keeps consistent callout formatting while staying editable in Word. Note that Pandoc's `fenced_divs` natively parses `::: {.warning}` or `::: warning`; Docusaurus titled admonitions (`:::warning Before you change it`) need a preprocessing pass into standard fenced divs first.
+
+### 2. Exporting CJK-friendly PDFs with Pandoc + Typst {#pandoc-typst}
+
+Compared with large TeX Live installations for XeLaTeX, Pandoc paired with Typst (or Quarto's built-in Typst engine) installs cleanly, builds quickly and handles CJK fonts directly. Because Pandoc's default Typst template expects `margin` as a nested map (passing `-V margin.x=...` on the CLI sets a flat dotted key and silently falls back to `1.25in` margins), pass layout settings via a `layout.yaml` metadata file:
+
+```yaml
+# layout.yaml
+papersize: a4
+mainfont: "Noto Sans CJK SC"
+fontsize: 10.5pt
+margin:
+  x: 2.2cm
+  y: 2.4cm
+```
+
+```bash
+pandoc manual.md \
+  --pdf-engine=typst \
+  --toc --number-sections \
+  --metadata-file=layout.yaml \
+  -o manual.pdf
+```
+
+For custom cover pages, headers or watermarks, write a `.typ` template and pass `--template=company.typ`.
+
+### 3. Exporting PDFs with HTML and `@page` CSS {#html-css-pdf}
+
+When docs already compile to static HTML (or a script merges chapters into one HTML document), CSS Paged Media rules control print layout for WeasyPrint, Paged.js or Playwright:
+
+```css
+@page {
+  size: A4;
+  margin: 22mm 18mm 22mm 18mm;
+  @top-left { content: "Operations Manual"; font-size: 9pt; color: #64748b; }
+  @bottom-right { content: "Page " counter(page); font-size: 9pt; }
+}
+
+@media print {
+  /* Prevent code blocks, notices and headings from splitting at page breaks */
+  pre, blockquote, figure { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+
+  /* Repeat table headers across pages and wrap long code lines */
+  thead { display: table-header-group; }
+  pre code { white-space: pre-wrap; word-break: break-word; }
+}
+```
+
+Engine support for CSS margin boxes (`@top-left`, `counter(pages)`) varies. WeasyPrint and Prince cover CSS Paged Media thoroughly; Playwright and Chromium typically configure running headers and footers via `page.pdf({ headerTemplate, footerTemplate })`.
+
+## Five common issues in single-source offline exports {#common-pitfalls}
+
+1. **Interactive blocks cannot be clicked on paper:** `<Tabs>`, `<details>` and React components (see [tabs and disclosures](../information-design/index.mdx#tabs)) need to be expanded before export, and essential facts should remain in plain prose.
+2. **Missing CJK fonts and font licensing in CI:** minimal Linux containers rarely include CJK fonts, causing missing-glyph boxes in PDFs. Install open-licensed fonts (such as Noto Sans CJK / Source Han) inside the build environment instead of relying on desktop fonts.
+3. **Long code lines and wide tables:** paper does not scroll horizontally. Enable line wrapping for code blocks and check parameter table column widths (see [tables and merged cells](../markup/index.mdx?syntax=asciidoc&exercise=table-spans)).
+4. **Image compatibility in older Office suites:** complex SVGs (especially Mermaid diagrams using CSS variables) can misrender in older Office or WPS versions when opening `.docx` files. Rasterizing key diagrams to high-DPI PNGs (2x / 300 DPI) during export avoids surprises.
+5. **Cross-file relative links:** once multiple `.md` files merge into one manual, relative links like `./task.md#example` stop working unless rewritten to internal bookmarks or full online URLs.
+
+## Packaging exports as a repeatable tool {#custom-toolchain}
+
+A single Pandoc command is fine for an occasional file. When a team ships full PDF and Word manuals alongside a Docusaurus or VitePress site on every release, ad-hoc shell scripts become hard to maintain.
+
+Wrapping chapter ordering, syntax conversion, diagram rendering and template styling into a dedicated CLI tool or CI step makes it easier to build offline packages automatically on release tags.
+
+:::info Planned addition
+A dedicated open-source tool packaging Markdown normalization and customizable PDF/Word templates is planned and will be linked here with sample configurations once available. In the meantime, the Pandoc, Typst and CSS setups above can validate how cleanly your source docs export.
+:::
+
+## Pre-delivery checklist {#checklist}
+
+- Is essential content from web tabs and collapsible sections preserved in the exported PDF and Word files?
+- Do long code lines wrap cleanly and do multi-page tables repeat headers on A4 pages?
+- Are open-licensed fonts explicitly installed in CI so builds match local output?
+- Was the `.docx` checked in the actual Office or WPS version recipients use (images, TOC fields and page numbers)?
+- Were cross-page relative links converted to internal bookmarks or live online URLs?
+
+Next: to avoid copying parameter and endpoint tables by hand, see [code-generated documentation for APIs, CLIs and configs](./generated-docs.mdx), or revisit [static site generators](./index.md).

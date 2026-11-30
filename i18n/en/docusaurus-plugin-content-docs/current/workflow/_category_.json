@@ -1,0 +1,10 @@
+{
+  "label": "Workflow and versioning",
+  "position": 5,
+  "link": {
+    "type": "generated-index",
+    "slug": "/category/workflow",
+    "title": "Workflow and versioning",
+    "description": "Multi-author documentation workflows: Git collaboration, reviews and CI checks, AI repository rules and localization parity."
+  }
+}

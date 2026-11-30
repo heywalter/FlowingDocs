@@ -20,9 +20,12 @@ const copy = {
     readMore: '阅读全文', writingIntro: '技术文档编写与维护中的实践笔记。',
     allDocs: '全部内容', projects: '做过的项目', allProjects: '全部项目',
     docs: [
-      { title: '标记语言', description: '合并表格、复用内容，看看不同标记语言怎么做。', action: '对照示例' },
-      { title: '信息表达', description: '参数怎么解释，步骤怎么写，内容怎么排。', action: '看看例子' },
-      { title: '文档发布', description: '从源文件到网页，梳理工具选择和发布过程。', action: '阅读记录' },
+      { title: '规划与信息架构', description: '按读者任务搭目录、稳住公开 URL，并从源码和实测核实技术细节。', action: '查看目录' },
+      { title: '写作与标记语言', description: '对比 Markdown、AsciiDoc 与 DITA，挑顺手的编辑器和可维护配图。', action: '对照示例' },
+      { title: '信息表达', description: '概念、步骤、参数、排错和发版说明各怎么写，让读者拿到就能用。', action: '看看例子' },
+      { title: '协作与版本管理', description: '多人改稿的 Git 分支、评审门禁、AI 协作规则与双语内容同步。', action: '了解流程' },
+      { title: '发布与交付', description: '从一套源文件输出静态网页、离线 PDF/Word、生成文档与搜索导出。', action: '阅读记录' },
+      { title: '维护与演进', description: '上线后用搜索和工单做巡检、平稳下线旧文档，以及迁移存量手册。', action: '继续了解' },
     ],
     docSifter: '本地运行的中文技术文档审校工具。',
     flowingDocs: '这个网站的搭建和维护记录。',
@@ -38,9 +41,12 @@ const copy = {
     readMore: 'Read the article', writingIntro: 'Notes from writing and maintaining technical documentation.',
     allDocs: 'All notes', projects: 'Things I’ve built', allProjects: 'All projects',
     docs: [
-      { title: 'Markup languages', description: 'Merged tables, reusable content, and how different formats handle them.', action: 'Compare examples' },
-      { title: 'Information design', description: 'Explaining parameters, writing steps, and laying out a page.', action: 'See the examples' },
-      { title: 'Publishing docs', description: 'From source files to a website: tools, choices, and the publishing process.', action: 'Read the notes' },
+      { title: 'Planning and architecture', description: 'Structure navigation around reader tasks, keep URLs stable and verify facts from code.', action: 'Browse topics' },
+      { title: 'Writing and markup', description: 'Compare Markdown, AsciiDoc and DITA, pick practical editors and keep visuals editable.', action: 'Compare examples' },
+      { title: 'Information design', description: 'How to write concepts, procedures, references, troubleshooting guides and release notes.', action: 'See the examples' },
+      { title: 'Workflow and versioning', description: 'Git branches for docs, CI checks, repository rules for AI and bilingual sync.', action: 'Explore workflow' },
+      { title: 'Publishing and delivery', description: 'Ship one source to static sites, offline PDF/Word, generated references and search.', action: 'Read the notes' },
+      { title: 'Maintenance and evolution', description: 'Audit stale pages from search and tickets, retire old docs cleanly and migrate manuals.', action: 'Learn more' },
     ],
     docSifter: 'A local review tool for Chinese technical documentation.',
     flowingDocs: 'Notes on building and maintaining this website.',
@@ -157,7 +163,14 @@ export default function EditorialHome() {
   const featuredPost = posts[0]
   const logo = useBaseUrl('/img/logo.webp')
   const docSifterCover = `/img/thumbs/docsifter-${en ? 'en' : 'zh'}-poster.webp`
-  const docPaths = ['/docs/markup/', '/docs/information-design/', '/docs/publishing/']
+  const docPaths = [
+    '/docs/category/planning/',
+    '/docs/category/markup/',
+    '/docs/category/information-design/',
+    '/docs/category/workflow/',
+    '/docs/category/publishing/',
+    '/docs/category/operations/',
+  ]
 
   return (
     <div ref={surface} className={`${styles.surface} ${styles.motion}`}>

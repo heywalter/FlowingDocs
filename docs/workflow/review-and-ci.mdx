@@ -1,0 +1,171 @@
+---
+title: "评审与自动化检查：区分人工判断、本地审校与文档验证集"
+sidebar_label: 评审与自动化检查
+sidebar_position: 2
+description: "划分文档 PR 的门禁等级，结合 Vale 与 DocSifter 说明代码保护与误报管理，并讨论文档团队如何分层维护面向产品文档的验证用例集。"
+keywords:
+  - 文档评审
+  - 文档 CI
+  - DocSifter
+  - 文档测试用例
+  - lychee
+  - Vale
+  - 技术写作
+image: /img/flowingdocs.png
+tags:
+  - quality-gates
+  - git-workflow
+  - docs-as-code
+  - documentation-engineering
+---
+
+import CiGateSimulator from '@site/src/components/DocsWorkflow/CiGateSimulator';
+import DocTestPyramid from '@site/src/components/DocsWorkflow/DocTestPyramid';
+
+团队引入文档自动化检查时，如果把所有规则一并设成合并阻塞项，只要遇到一次措辞误报或外部链接超时导致紧急修复无法合入，协作者很快就会开始手动跳过甚至关闭检查。在[信息表达页的基础检查示例](../information-design/index.mdx#ci-gates)之上，有四件工程安排最影响长期执行：门禁等级怎么分、中文技术文本怎么安全做自动审校、文档团队要不要维护自己的验证用例集，以及人工审阅重点看什么。
+
+## 按确定性给自动化检查分级 {#severity-tiers}
+
+判断一条检查规则该不该拦住 PR 合并，主要看两件事：命中时是否必然算错，以及结果是否完全由当前仓库内的文件决定。
+
+同一个 PR 中的四类常见提示在不同门禁策略下的处理差异如下：
+
+<CiGateSimulator />
+
+日常维护中，按下面三档配置更容易长期坚持：
+
+| 级别 | 包含哪些检查 | 原因 |
+| --- | --- | --- |
+| **PR 阻塞合并（Error）** | 站点构建失败、站内链接或 `#anchor` 锚点缺失、Front Matter 必填字段缺失、配置代码块语法损坏、疑似密钥泄露 | 结果确定，放行后读者必然遇到页面异常或安全风险 |
+| **报告或评论提醒（Warning）** | [Vale](https://vale.sh/) 风格规则、[DocSifter](https://github.com/heywalter/docsifter) 的错别字与表达建议、长句提醒 | 依赖上下文判断，工具负责标出可疑位置供作者复核 |
+| **定时任务巡检（Schedule）** | 外部网站链接可达性、第三方下载包地址 | 受外部网络和对方服务波动影响，不适合阻塞日常提交 |
+
+## 文本与术语自动审校：先保护代码，再控制误报 {#prose-review}
+
+人工逐字挑错别字效率很低，但直接把技术文档扔给通用纠错工具或公网大模型，常会遇到三个问题：通用工具不认识技术语境（例如把 `API 网关` 误改为 `API 网管`、把行内代码或 YAML 缩进改坏）；未发布的架构与接口说明往往受数据合规限制不便发往外部云端接口；专有名词反复误报几次后，团队就不再看报告了。
+
+按检查深度，可以把文本审校拆成两类配合使用：
+
+- **确定性词表与句式规则（Vale）**：不依赖模型、运行极快，适合检查固定术语大小写（如 `MySQL` 而非 `Mysql`）、禁用词以及需要复核作用域的提示词（如“立即生效”）。
+- **带代码保护的本地文档审校（DocSifter）**：针对中英文混排的技术文档场景，我整理开源了 [DocSifter](https://github.com/heywalter/docsifter)（开源背景见[发布说明](/blog/docsifter-open-source/)，规则引擎、代码保护与误报回流的设计细节见[从零构建本地 AI 内容审校系统](/blog/building-a-local-ai-content-review-system/)，也可直接体验[交互演示](pathname:///demos/docsifter/index.html)）。它的主要处理顺序是：
+  1. **先做结构剥离与保护**：送审前自动跳过围栏代码块、行内代码、YAML/JSON 片段，并局部保护 URL、图片路径与参数名，只对纯文本段落纠错；
+  2. **三层按需流水线**：第一层无模型跑确定性规则预览；第二层默认离线运行本地中文小模型挑出错别字与病句；第三层可按需接入更强模型做二次确认以过滤误报；
+  3. **团队拒绝过的误报记住不再重报**：审阅者在界面上点“拒绝”的内部术语会自动持久化为本地过滤规则，下次不再重复提示。
+
+接入协作流程时，通常本地写作阶段用规则模式快速自检，提交前或 PR 阶段只对增量变更文件出审校报告，再与 PR 级语义审查配合（见[从本地轻量校验到 Codex Code Review](/blog/ai-content-review-with-codex/)）。同时要明确边界：这类工具解决的是基础文本质量，判断不了“文档描述的产品行为在最新代码里还成不成立”。
+
+## 站内链接与外部链接分开检查 {#link-checks}
+
+静态站点生成器大多只检查页面路径是否存在，不一定能发现跨页 `#anchor` 标题锚点拼写错误。
+
+稳妥的做法是在每次 PR 构建后直接解析生成的 HTML 检查站内路径、锚点与双语 `hreflang` 互链，同时把公网外链拆到定时工作流中。例如使用 [lychee](https://lychee.cli.rs/) 每周扫描一次外部链接，而不阻塞日常 PR：
+
+```yaml
+name: Scheduled external link check
+
+on:
+  schedule:
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  external-links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          args: --no-progress --exclude-loopback 'docs/**/*.md' 'docs/**/*.mdx'
+          fail: true
+```
+
+## 文档团队需要维护面向产品文档的测试用例集吗？ {#verification-cases}
+
+<span id="verify-code-examples"></span>
+
+**需要，但定位和研发、QA 维护的产品测试集完全不同。**
+
+只依赖产品本身的自动化测试，挡不住文档过期：当研发把某个参数的默认值从 `PREFERRED` 改成 `REQUIRED`，或者把控制台菜单从“连接管理”改名为“网络接入”时，QA 的测试用例会跟着新需求一起更新并通过，构建全绿，但旧文档里的步骤和默认值已经错了，没有任何测试报警。
+
+反过来，如果文档团队试图给几百页手册每页都写一套重型浏览器端到端脚本，改一次界面就要修大片脚本，维护成本很快会超过写文档本身。
+
+更可持续的做法是**只围绕“文档向读者做出的具体承诺”分层维护一套轻量验证集**（完整工程探索见[高可信文档工程化实践](/blog/ai-docs-engineering-practice/)）：
+
+<DocTestPyramid />
+
+### 四层验证分别怎么做 {#four-layers}
+
+1. **全量静态解析层（零维护成本，每次 PR 跑）**
+   用一段轻量脚本扫描所有 Markdown 里的 JSON、YAML、TOML 代码块并调用解析器，几秒内就能拦住漏写逗号、缩进错位和括号未闭合：
+
+   ```js
+   import { readFile } from 'node:fs/promises'
+
+   const text = await readFile('docs/guide.md', 'utf8')
+   for (const [, body] of text.matchAll(/```json\n([\s\S]*?)```/g)) {
+     JSON.parse(body)
+   }
+   ```
+
+2. **受测示例代码复用层（与研发单测合一）**
+   对于 SDK 调用示例或完整配置文件，不在文档里手抄第二份，而是放在 `examples/` 目录随代码一起编译和跑单测，构建文档时按区间或文件引入。
+3. **代码变更触发的边界核对层（按 PR 改动范围路由）**
+   针对容易漂移的参数默认值、错误码、正反例 API 调用和关键界面路径建立映射基线。当代码仓 PR 改动了对应配置定义、接口签名或前端路由文案时，定向触发比对脚本或验证 Harness（例如提取源码最新默认值与文档表格 Diff，或用 Playwright 采集真实测试环境 DOM 与历史文档对照），把全站盲目抽检变成按变更精准核对。
+4. **关键入门路径端到端用例（少而精，发版必跑）**
+   只挑选新用户必走的 1～3 条主要链路（如“安装并完成首次连接”），维护一份干净容器内的自动执行脚本，按文档命令顺序跑通并断言输出，确保门面文档随时可用。
+   对交互组件较多的文档站本身，也可以配一套轻量的浏览器布局冒烟测试（例如本站的 `pnpm test:browser` / `scripts/test-browser-layout.mjs`），在真实 Chromium 里断言桌面与移动端无横向溢出、代码块 token 未被全局 CSS 样式破坏、关键演示卡片无互相遮挡，拦住纯静态构建发现不了的渲染退化。
+
+### 示例：一份数据库文档的自动化验证用例测什么 {#db-test-example}
+
+以本站多篇示例共用的数据库文档场景为例，文档团队不必重复写存储引擎内部单测，而是只针对**已发布文档向读者做出的三类具体承诺**编写自动用例，随发版或代码仓关键目录 PR 自动运行：
+
+```js
+// tests/docs/mysql-promises.test.mjs（示意：锚定当前文档中写明的承诺）
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+
+// 1. 核对“快速开始”里的检查命令在测试容器内可正常执行并返回版本
+const ver = execFileSync('mysqld', ['--version'], { encoding: 'utf8' })
+assert.match(ver, /mysqld\s+Ver\s+8\./, '安装文档承诺的 8.x 二进制检查命令失败')
+
+// 2. 核对“参数参考”写明的默认值与非法边界（此处沿用参数参考页的虚构参数示例；真实 MySQL 可对应核对 @@GLOBAL.max_execution_time）
+const defaultTimeout = queryScalar("SELECT @@GLOBAL.query_timeout")
+assert.equal(Number(defaultTimeout), 30, 'docs/reference.md 中 query_timeout 默认值已漂移')
+assert.throws(
+  () => execSql("SET SESSION query_timeout = -1"),
+  /must be >= 0|out of range/i,
+  '参数参考页“不支持负数”的边界行为已变更',
+)
+
+// 3. 核对“故障排查”作为检索入口的报错原文在当前客户端版本仍成立
+const errOutput = runAndCaptureStderr('mysql', ['-h', '127.0.0.1', '-P', '3399'])
+assert.match(errOutput, /ERROR 2003 \(HY000\)/, '排错页核心错误码与当前客户端输出不一致')
+```
+
+这套用例的价值在于**故意和产品功能测试分开维护**：当研发将默认超时从 `30` 改为 `60` 或调整了客户端报错文案时，研发/QA 测试会随新需求更新变绿，而这份文档验证用例会立即失败并精准指向需要同步修订的文档文件。
+
+## 人工审阅重点看机器查不出的三件事 {#human-review}
+
+把死链、语法错漏、基础错别字和固定契约比对交给工具后，人工审阅可以集中精力看三类问题：
+
+1. **技术边界与异常态（研发 / 测试）**
+   - 异常分支、失败回退和对运行中会话或事务的影响有没有遗漏；
+   - 示例配置放到生产环境是否安全（避免把测试用的全放行地址或关闭鉴权写成默认做法）。
+2. **理解路径与可执行性（写作者 / 同行）**
+   - 前置条件和风险提醒是否放在操作动作之前，而不是补在页尾；
+   - 不熟悉内部实现的读者，能否清楚判断命令在哪里执行、怎样确认成功（可对照[作者自查清单](../information-design/index.mdx#scorecard)）。
+3. **对外承诺与合规边界**
+   - 截图、日志和请求头示例里是否残留真实凭证、客户域名或内部地址；
+   - 性能数据和高可用说明是否交代了测试前提，没有写成无条件承诺。
+
+## 自查清单 {#checklist}
+
+- CI 合并门禁是否只保留了确定性的错误，把措辞与语义审校放在报告或提醒层？
+- 中文技术文档的自动审校是否先保护了代码块与参数名，并把团队拒绝过的误报记住，避免下次重复提醒？
+- 站内锚点检查与公网外链巡检是否已经分开运行？
+- 是否针对主要入门链路和高频变更的参数/界面维护了分层验证集，而不完全依赖人工记忆？
+
+下一步：继续查看[AI 辅助写作与审校](./ai-collaboration.mdx)了解人机分工边界与 `AGENTS.md` 仓库规则；若想从源头减少手工抄写接口和参数表，可前往[代码生成文档](../publishing/generated-docs.mdx)。

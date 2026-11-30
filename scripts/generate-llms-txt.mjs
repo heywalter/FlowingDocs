@@ -9,11 +9,35 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import matter from 'gray-matter'
 import { cleanMarkdownForLLM } from './lib/reading-export.mjs'
-import { loadCourseReference, loadLocalePaths } from './lib/pure-modules.mjs'
+import { loadCourseReference, loadLocalePaths, loadWorkflowReference } from './lib/pure-modules.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const BASE_URL = 'https://flowingdocs.com'
-const docs = ['index.md', 'markup/index.mdx', 'information-design/index.mdx', 'information-design/concept.md', 'information-design/task.md', 'information-design/reference.md', 'publishing/index.md']
+const docs = [
+  'index.md',
+  'planning/index.mdx',
+  'planning/research.mdx',
+  'markup/index.mdx',
+  'markup/editors.mdx',
+  'markup/visual-assets.mdx',
+  'information-design/index.mdx',
+  'information-design/concept.md',
+  'information-design/task.md',
+  'information-design/reference.md',
+  'information-design/troubleshooting.mdx',
+  'information-design/release-notes.mdx',
+  'workflow/index.mdx',
+  'workflow/review-and-ci.mdx',
+  'workflow/ai-collaboration.mdx',
+  'workflow/localization.mdx',
+  'publishing/index.md',
+  'publishing/offline-export.mdx',
+  'publishing/generated-docs.mdx',
+  'publishing/search-and-ai.mdx',
+  'publishing/access-and-hosting.mdx',
+  'operations/index.mdx',
+  'operations/migration.mdx',
+]
 const locales = [
   { id: 'zh', prefix: '', docs: 'docs', blog: 'blog' },
   { id: 'en', prefix: '/en', docs: 'i18n/en/docusaurus-plugin-content-docs/current', blog: 'i18n/en/docusaurus-plugin-content-blog' },
@@ -54,11 +78,46 @@ function resolveLink(item, value) {
   return BASE_URL + destination + suffix
 }
 const { referenceMarkdown } = await loadCourseReference(ROOT)
+const { workflowComponentMarkdown } = await loadWorkflowReference(ROOT)
+// Visual diagrams and interactive exercises whose core facts are already stated in adjacent prose
+// (or exported separately via referenceMarkdown). Any new standalone JSX component in docs/ must
+// either export Markdown in workflowData.ts or be registered here explicitly.
+const NON_EXPORTED_DOC_COMPONENTS = new Set([
+  'CiGateSimulator',
+  'DocTestPyramid',
+  'DocsHealthScorecard',
+  'DocsJourney',
+  'GitCollabFlow',
+  'MarkupWorkshop',
+  'MultiFormatPreview',
+  'ProgressiveDisclosureDemo',
+  'PublishingFlow',
+  'ReferenceTableSandbox',
+  'RenderDivergenceDiagram',
+  'TableWidthDemo',
+  'UrlLifecycleDiagram',
+  'VersionLayerDiagram',
+])
+function expandWorkflowComponents(body, localeId, sourceFile) {
+  const parts = body.split(/(````[\s\S]*?````|```[\s\S]*?```)/g)
+  return parts
+    .map((part, index) => {
+      if (index % 2 === 1) return part
+      return part.replace(/^<([A-Z][A-Za-z0-9]*)\b[^>]*\/>\s*$/gm, (full, tagName) => {
+        const markdown = workflowComponentMarkdown(tagName, localeId)
+        if (markdown) return `${markdown}\n`
+        if (NON_EXPORTED_DOC_COMPONENTS.has(tagName)) return full
+        throw new Error(`Unmapped doc component <${tagName} /> in ${sourceFile}: export Markdown in workflowData.ts or register it in NON_EXPORTED_DOC_COMPONENTS`)
+      })
+    })
+    .join('')
+}
 const textSections = []
 const markdownPaths = {}
 for (const item of items) {
   const title = item.data.title || item.data.sidebar_label || item.file
-  let body = cleanMarkdownForLLM(item.content, url => resolveLink(item, url))
+  const expandedContent = item.kind === 'docs' ? expandWorkflowComponents(item.content, item.locale.id, item.file) : item.content
+  let body = cleanMarkdownForLLM(expandedContent, url => resolveLink(item, url))
   if (item.kind === 'docs' && item.file === 'markup/index.mdx') body += '\n' + referenceMarkdown(item.locale.id) + '\n'
   const text = `# ${title}\n\nSource: ${BASE_URL}${item.path}\n\n${body}`
   const target = join(ROOT, 'static', item.textPath)

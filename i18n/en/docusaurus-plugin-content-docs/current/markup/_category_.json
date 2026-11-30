@@ -1,8 +1,10 @@
 {
-  "label": "Document markup",
-  "position": 2,
+  "label": "Writing and markup",
+  "position": 3,
   "link": {
-    "type": "doc",
-    "id": "markup/index"
+    "type": "generated-index",
+    "slug": "/category/markup",
+    "title": "Writing and markup",
+    "description": "Choose markup formats, editing environments and maintainable visual assets."
   }
 }

@@ -1,0 +1,10 @@
+{
+  "label": "协作与版本管理",
+  "position": 5,
+  "link": {
+    "type": "generated-index",
+    "slug": "/category/workflow",
+    "title": "协作与版本管理",
+    "description": "面向多人维护的工作流：Git 分支与版本快照、评审与自动化检查、AI 协作规则与多语言同步。"
+  }
+}

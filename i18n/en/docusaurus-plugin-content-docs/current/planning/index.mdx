@@ -1,0 +1,114 @@
+---
+title: "Site structure and URLs: organizing multi-page documentation"
+sidebar_label: Site structure and URLs
+sidebar_position: 1
+description: "Compare reader-task navigation with product-menu mirrors, decide when to split or merge pages, and keep public URLs working with slugs and 301s."
+keywords:
+  - Information Architecture
+  - Documentation Navigation
+  - Diataxis
+  - Docusaurus slug
+  - 301 Redirects
+  - Technical Writing
+image: /img/flowingdocs.png
+tags:
+  - information-architecture
+  - documentation-engineering
+  - user-experience
+  - docs-as-code
+---
+
+import SidebarStructureExplorer, { UrlLifecycleDiagram } from '@site/src/components/DocsWorkflow/SidebarStructureExplorer';
+
+When a project has only a few pages, almost any sidebar works. Once the collection grows past thirty or forty pages, mirroring product menus, internal service modules or release dates makes content hard to find.
+
+Keeping multi-page docs navigable comes down to four structural calls: how to group the sidebar, when to split or merge pages, how to untangle legacy Word manuals or internal wikis before migrating, and how to keep existing URLs working when directories move.
+
+## Organize the sidebar around reader tasks {#reader-first-tree}
+
+Many documentation sets start by copying the product's UI menu tree, internal microservices or release quarters into the sidebar. Once a site grows, that structure gets in the way: external readers do not know your internal module split, rarely guess which console menu owns an error message, and never remember which quarter introduced a flag.
+
+Compare how both layouts handle three common reader questions:
+
+<SidebarStructureExplorer locale="en" />
+
+### A practical sidebar layout {#starter-skeleton}
+
+Top-level sections can follow the reader's stage, while lower levels group by document type. You do not need to copy abstract taxonomy names directly into the menu:
+
+1. **Getting Started:** the shortest path to a working setup, leaving optional tuning for later pages.
+2. **Guides:** goal-oriented [procedures](../information-design/task.md) such as backups, access control and certificate rotation.
+3. **Concepts:** [explanations](../information-design/concept.md) of architecture, trade-offs and limits.
+4. **Reference:** lookup tables for [parameters](../information-design/reference.md), CLI flags and APIs. Fold new options into the main reference with a version note instead of creating dated feature folders.
+5. **Troubleshooting and Release Notes:** symptom-based [troubleshooting](../information-design/troubleshooting.mdx) and upgrade-oriented [release notes](../information-design/release-notes.mdx).
+
+Keep sidebar depth to two or three levels. Four nested folders usually mean small pages would read better as `##` sections on one page. For example, [Cloudflare Docs](https://developers.cloudflare.com/) applies a uniform `Get started → Concepts → How to → Reference → Troubleshooting` skeleton across products so readers switch without relearning navigation, while [Diátaxis](https://diataxis.fr) works best as an editorial audit lens rather than literal sidebar titles.
+
+## Splitting vs merging pages {#split-or-merge}
+
+Base page boundaries on how readers arrive and how other pages link in, rather than word count alone:
+
+| Factor | Keep on one page | Split into separate pages |
+| --- | --- | --- |
+| **When it is done** | Sequential steps completed in one sitting (generate key → configure cert → verify handshake) | Separate tasks done at different times or by different roles (initial bootstrap vs failover) |
+| **Inbound links** | Short context relevant only to the current procedure | Referenced independently from error messages, UI help buttons or multiple guides |
+| **Search focus** | Splitting leaves three-line stubs that force repeated clicks | One page mixes setup, internals and dozens of options, burying the relevant answer |
+
+If a procedure grows long, move background explanation out to a linked concept page and group the remaining steps into clear stages (Prepare, Run, Verify) before splitting the task into multiple files.
+
+## Restructuring legacy Word manuals and messy internal wikis {#untangle-legacy}
+
+Most teams do not start from an empty folder—they inherit hundred-page Word manuals, scattered Confluence or Notion pages, and ad-hoc FAQs. Copying the old folder tree verbatim simply carries the same confusion into the new site. Untangle existing material in three steps before converting any files:
+
+1. **Draft a reader task list first instead of mirroring old chapter numbers:** set aside department-based or release-dated trees, and list the five to ten tasks readers perform most often (drawn from support tickets, onboarding paths and common endpoints) as your target top-level skeleton.
+2. **Map, deduplicate, and prune existing material:** slot each legacy Word chapter or wiki page into that skeleton. Three issues surface immediately: duplicate options with conflicting defaults (merge into one canonical reference page), ephemeral meeting notes mixed into product guides (leave out of the docs site), and critical limits buried in chat threads or code comments (flag as gaps for [research and verification](./research.mdx)).
+3. **Break up monoliths and merge fragments before running converters:** split hundred-page Word files that mix overview, setup, parameters and troubleshooting into focused pages by [document genre](../information-design/index.mdx), and combine three-line stubs under shared topics. Once the target tree is settled, follow [migrating legacy docs](../operations/migration.mdx) for Pandoc extraction, image localization and freezing old wiki pages.
+
+## Keep URLs working when moving files {#stable-urls}
+
+Static site generators map file paths directly to URLs by default. Reorganizing folders is common as documentation grows, and unguarded path changes break bookmarks, support links and in-product help buttons:
+
+<UrlLifecycleDiagram locale="en" />
+
+### Two ways to preserve links {#preserve-links}
+
+1. **Set explicit ASCII `slug` values on key pages**
+   Pinning `slug` in Front Matter lets you move files or revise titles later without changing the public address:
+
+   ```yaml
+   ---
+   title: "Connection Timeout and Retry Reference"
+   slug: /reference/connection-timeout
+   ---
+   ```
+
+2. **Add redirects in the same change whenever public routes move**
+   - **Host-level HTTP 301 redirects:** configure Netlify (`static/_redirects`), Cloudflare Pages or Nginx so bookmarks and search engines follow the new path:
+
+     ```text
+     /docs/old-install/    /docs/getting-started/setup/    301
+     /en/docs/old-install/ /en/docs/getting-started/setup/ 301
+     ```
+
+   - **Client-side redirects:** on hosts without server redirect rules (such as GitHub Pages), configure [`@docusaurus/plugin-client-redirects`](https://docusaurus.io/docs/api/plugins/@docusaurus/plugin-client-redirects) to emit static redirect pages:
+
+     ```ts
+     // docusaurus.config.ts
+     plugins: [
+       ['@docusaurus/plugin-client-redirects', {
+         redirects: [
+           { from: '/docs/old-install', to: '/docs/getting-started/setup' },
+         ],
+       }],
+     ]
+     ```
+
+## Review checklist {#checklist}
+
+- Can a reader unfamiliar with internal team names tell which top-level section to open?
+- Are new options merged into permanent reference and guide sections rather than dated folders?
+- Does the sidebar stay within three levels without sparse stub pages?
+- When inheriting legacy Word manuals or wikis, did you deduplicate and strip ephemeral notes against a reader task list instead of copying the old tree?
+- When moving published files, did you keep the original `slug` or add redirects for every locale?
+
+Next: see [research and verification](./research.mdx) for confirming technical details before writing, or open [information design](../information-design/index.mdx) for page-level structure.

@@ -1,3 +1,9 @@
+ai-collaboration:
+  label: "AI Collaboration"
+  permalink: /ai-collaboration
+api-docs:
+  label: "API & Generated Docs"
+  permalink: /api-docs
 architecture:
   label: "Architecture"
   permalink: /architecture
@@ -7,12 +13,18 @@ asciidoc:
 concept-topics:
   label: "Concept Topics"
   permalink: /concept-topics
+content-maintenance:
+  label: "Content Maintenance"
+  permalink: /content-maintenance
 content-reuse:
   label: "Content Reuse"
   permalink: /content-reuse
 data-dictionaries:
   label: "Data Dictionaries"
   permalink: /data-dictionaries
+diagrams:
+  label: "Diagrams & Visuals"
+  permalink: /diagrams
 dita:
   label: "DITA"
   permalink: /dita
@@ -25,12 +37,24 @@ documentation-engineering:
 docusaurus:
   label: "Docusaurus"
   permalink: /docusaurus
+editors:
+  label: "Editors"
+  permalink: /editors
+git-workflow:
+  label: "Git Workflow"
+  permalink: /git-workflow
+information-architecture:
+  label: "Information Architecture"
+  permalink: /information-architecture
 information-design:
   label: "Information Design"
   permalink: /information-design
 layout-components:
   label: "Layout Components"
   permalink: /layout-components
+localization:
+  label: "Localization"
+  permalink: /localization
 markup-languages:
   label: "Markup Languages"
   permalink: /markup-languages
@@ -40,6 +64,12 @@ mental-models:
 mysql:
   label: "MySQL"
   permalink: /mysql
+offline-export:
+  label: "Offline Export"
+  permalink: /offline-export
+pandoc:
+  label: "Pandoc"
+  permalink: /pandoc
 parameter-contracts:
   label: "Parameter Contracts"
   permalink: /parameter-contracts
@@ -49,6 +79,12 @@ quality-gates:
 reference-topics:
   label: "Reference Topics"
   permalink: /reference-topics
+release-notes:
+  label: "Release Notes"
+  permalink: /release-notes
+search-seo:
+  label: "Search & SEO"
+  permalink: /search-seo
 sop-standards:
   label: "SOP Standards"
   permalink: /sop-standards
@@ -64,6 +100,12 @@ technical-writing:
 tooling-tradeoffs:
   label: "Tooling Tradeoffs"
   permalink: /tooling-tradeoffs
+troubleshooting:
+  label: "Troubleshooting"
+  permalink: /troubleshooting
 user-experience:
   label: "User Experience"
   permalink: /user-experience
+version-control:
+  label: "Version Control"
+  permalink: /version-control

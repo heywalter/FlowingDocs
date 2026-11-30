@@ -4,7 +4,7 @@ import { resolve, join, relative } from 'node:path'
 import matter from 'gray-matter'
 import { parse } from 'parse5'
 import { parseMarkdown, cleanMarkdownForLLM } from './lib/reading-export.mjs'
-import { loadCourseReference } from './lib/pure-modules.mjs'
+import { loadCourseReference, loadWorkflowReference } from './lib/pure-modules.mjs'
 
 const root = resolve('.')
 let checks = 0
@@ -55,8 +55,32 @@ for (const locale of ['zh', 'en']) {
   for (const section of referenceSections(locale)) for (const example of section.examples) verify(markdown.includes(example.code), `${locale}/${section.id}: static reference must contain the shared example`)
 }
 
+const { renderBackupOpenApiYaml, extractBackupSchemaRows } = await loadWorkflowReference(root)
+const parsedOpenApi = matter(`---\n${renderBackupOpenApiYaml()}\n---\n`).data
+verify(parsedOpenApi.openapi === '3.1.0', 'CodeSyncExplorer OpenAPI YAML must parse as valid OpenAPI 3.1.0')
+verify(JSON.stringify(extractBackupSchemaRows(parsedOpenApi)) === JSON.stringify(extractBackupSchemaRows()), 'CodeSyncExplorer table rows must derive directly from parsed OpenAPI schema')
+for (const locale of ['zh', 'en']) {
+  const generatedDocExport = await readFile(`static/llms/${locale}/docs/publishing/generated-docs.md`, 'utf8')
+  for (const token of ['openapi: 3.1.0', 'retention_days', 'job_id', '409 CONFLICT']) {
+    verify(generatedDocExport.includes(token), `${locale}/generated-docs.md must preserve shared example token: ${token}`)
+  }
+  const editorsExport = await readFile(`static/llms/${locale}/docs/markup/editors.md`, 'utf8')
+  verify(editorsExport.includes('Oxygen XML') && editorsExport.includes('DITA XML'), `${locale}/editors.md must include exported EditorRecommender matrix`)
+  const visualAssetsExport = await readFile(`static/llms/${locale}/docs/markup/visual-assets.md`, 'utf8')
+  verify(visualAssetsExport.includes('.drawio.svg') && visualAssetsExport.includes('Mermaid'), `${locale}/visual-assets.md must include exported AssetFormatChooser matrix`)
+  const offlineExport = await readFile(`static/llms/${locale}/docs/publishing/offline-export.md`, 'utf8')
+  verify(offlineExport.includes('Pandoc + --reference-doc') && offlineExport.includes('HTML + @page CSS'), `${locale}/offline-export.md must include exported ExportPipelineDiagram layers`)
+  const searchExport = await readFile(`static/llms/${locale}/docs/publishing/search-and-ai.md`, 'utf8')
+  const expectedRefUrl = locale === 'en'
+    ? 'https://flowingdocs.com/en/docs/information-design/reference/#query_timeout'
+    : 'https://flowingdocs.com/docs/information-design/reference/#query_timeout'
+  verify(searchExport.includes(expectedRefUrl), `${locale}/search-and-ai.md must include live reference source URL: ${expectedRefUrl}`)
+}
+
 for (const file of ['static/llms.txt', 'static/llms-full.txt', ...await files('static/llms', /\.md$/)]) {
-  for (const node of descendants(parseMarkdown(await readFile(file, 'utf8')))) {
+  const rawExport = await readFile(file, 'utf8')
+  verify(!/切换下方|点选下方/.test(rawExport), `${file}: exported plain text must not retain orphaned interactive UI prompts`)
+  for (const node of descendants(parseMarkdown(rawExport))) {
     if (['link', 'image', 'definition'].includes(node.type)) verify(/^(?:https?:|mailto:)/.test(node.url), `${file}: unresolved source URL ${node.url}`)
   }
 }
@@ -87,15 +111,77 @@ if (build) {
     return target
   }
   let alternates = 0
+  function htmlDescendants(root) {
+    const out = []
+    function walk(node) {
+      out.push(node)
+      for (const child of node.childNodes || []) walk(child)
+    }
+    walk(root)
+    return out
+  }
+  function articleHeadingIds(nodes) {
+    const articles = nodes.filter(node => node.tagName === 'article')
+    const scope = articles.length ? articles.flatMap(htmlDescendants) : nodes
+    return scope
+      .filter(node => ['h2', 'h3', 'h4'].includes(node.tagName))
+      .map(node => node.attrs?.find(attr => attr.name === 'id')?.value)
+      .filter(Boolean)
+  }
+  // Self-test HTML heading traversal so empty-array false positives can never return
+  {
+    const sampleA = htmlDescendants(parse('<html><body><article><h2 id="alpha">A</h2><h3 id="beta">B</h3></article></body></html>'))
+    const sampleB = htmlDescendants(parse('<html><body><article><h2 id="alpha">A</h2><h3 id="gamma">C</h3></article></body></html>'))
+    const idsA = articleHeadingIds(sampleA)
+    const idsB = articleHeadingIds(sampleB)
+    verify(JSON.stringify(idsA) === JSON.stringify(['alpha', 'beta']), `articleHeadingIds self-test failed: ${JSON.stringify(idsA)}`)
+    verify(JSON.stringify(idsA) !== JSON.stringify(idsB), 'articleHeadingIds self-test must detect mismatched locale IDs')
+  }
+  function proseHasLeakedBold(nodes) {
+    const articles = nodes.filter(node => node.tagName === 'article')
+    if (!articles.length) return []
+    const leaks = []
+    function walk(node) {
+      if (['pre', 'code', 'script', 'style'].includes(node.tagName)) return
+      const cls = node.attrs?.find(a => a.name === 'class')?.value || ''
+      if (cls.includes('localeLine_')) return
+      if (node.nodeName === '#text' && node.value.includes('**')) leaks.push(node.value.trim())
+      for (const child of node.childNodes || []) walk(child)
+    }
+    for (const article of articles) walk(article)
+    return leaks
+  }
   for (const [file, nodes] of html) {
+    const relFile = relative(build, file)
+    const isDefaultLocaleDoc = relFile.startsWith('docs/') && !relFile.startsWith('docs/category/') && !relFile.startsWith('docs/tags/')
+    const isAnyDoc = (relFile.startsWith('docs/') || relFile.startsWith('en/docs/'))
+      && !relFile.includes('/category/') && !relFile.includes('/tags/')
+      && !relFile.endsWith('docs/markup/index.html')
+    if (isAnyDoc) {
+      const leakedBold = proseHasLeakedBold(nodes)
+      verify(leakedBold.length === 0, `Unrendered Markdown bold (**) leaked into rendered HTML (${relFile}): ${leakedBold.join(' | ')}`)
+    }
+    if (relFile.startsWith('en/docs/')) {
+      const cjkPaginatorLabels = nodes
+        .filter(node => node.attrs?.some(a => a.name === 'class' && a.value.includes('pagination-nav__label')))
+        .map(node => htmlDescendants(node).filter(n => n.nodeName === '#text').map(n => n.value).join('').trim())
+        .filter(text => /[\u4e00-\u9fff]/.test(text))
+      verify(cjkPaginatorLabels.length === 0, `English doc pagination label contains untranslated Chinese (${relFile}): ${cjkPaginatorLabels.join(', ')}`)
+    }
     for (const node of nodes.filter(node => node.tagName === 'link')) {
       const attrs = Object.fromEntries(node.attrs.map(attr => [attr.name, attr.value]))
       if (!['alternate', 'canonical', 'describedby'].includes(attrs.rel)) continue
-      const target = await resolveTarget(attrs.href, relative(build, file))
+      const target = await resolveTarget(attrs.href, relFile)
       if (attrs.hreflang && attrs.hreflang !== 'x-default' && target) {
         alternates++
-        const current = 'https://flowingdocs.com/' + relative(build, file).replace(/index\.html$/, '')
+        const current = 'https://flowingdocs.com/' + relFile.replace(/index\.html$/, '')
         verify(html.get(target)?.some(candidate => candidate.tagName === 'link' && candidate.attrs.some(a => a.name === 'hreflang') && candidate.attrs.some(a => a.name === 'href' && decodeURI(a.value) === decodeURI(current))), `Missing reciprocal hreflang: ${current} → ${attrs.href}`)
+        if (isDefaultLocaleDoc && attrs.hreflang === 'en') {
+          const zhIds = articleHeadingIds(nodes)
+          const enIds = articleHeadingIds(html.get(target) || [])
+          verify(zhIds.length > 0, `Doc heading anchor check found 0 headings in ${relFile}`)
+          verify(JSON.stringify(zhIds) === JSON.stringify(enIds), `Doc heading anchor mismatch across locales (${relFile}): zh=${JSON.stringify(zhIds)} vs en=${JSON.stringify(enIds)}`)
+        }
       }
     }
   }

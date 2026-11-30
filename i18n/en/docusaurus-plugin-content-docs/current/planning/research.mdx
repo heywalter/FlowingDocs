@@ -1,0 +1,104 @@
+---
+title: "Research and verification: gathering and confirming technical facts"
+sidebar_label: Research and verification
+sidebar_position: 2
+description: "Follow one concrete parameter-verification task from stale PRD to source code, live runs, engineer-friendly checks, and draft TODOs."
+keywords:
+  - Technical Writing Research
+  - SME Interviews
+  - Developer Collaboration
+  - Documentation Accuracy
+  - Definition of Done
+image: /img/flowingdocs.png
+tags:
+  - technical-writing
+  - documentation-engineering
+  - docs-as-code
+  - quality-gates
+---
+
+import SmePromptTransformer from '@site/src/components/DocsWorkflow/SmePromptTransformer';
+
+Vague advice like “configure an appropriate value for your workload” is rarely a style problem—it usually means the writer never got the exact runtime bounds before drafting.
+
+To keep this concrete, follow one common task from start to finish: **release 2.4 adds two options—`max_retries` (integer) and `retry_policy` (enum)—and the only spec you have is a two-month-old PRD that says “automatically retry failures, enabled by default.”** Publishing that sentence as-is guarantees surprises. Here is how to verify the defaults, valid enum values, and edge cases from code to engineering sign-off.
+
+## Order sources by reliability {#source-hierarchy}
+
+Artifacts created during development differ widely in how closely they match shipped behavior. Check parameters, errors and limits in this order:
+
+| Priority | Source | What it confirms | Caveat |
+| --- | --- | --- | --- |
+| **1 (Highest)** | **Target build runs and automated tests** | Actual defaults, exact error text, CLI output and current UI labels | Existing local configs can hide defaults; test in a clean directory or container |
+| **2** | **Merged source code, schemas and PR diffs** | Valid ranges, units, enum options and error-branch triggers | Comments can lag behind code; read option parsers and tests first |
+| **3 (Background)** | **PRDs, early RFCs and meeting notes** | Design intent and the original problem statement | Specs reflect early plans and often miss later compromises |
+
+### Example: three commands to get 80% of the facts before pinging anyone {#verify-before-asking}
+
+Back to `max_retries` and `retry_policy`. Even if you do not write code in that repository daily, three quick commands usually uncover most of the reference table:
+
+```bash
+# 1. Locate defaults, range validation, and allowed enum values in source
+rg -n "max_retries|retry_policy" src/ config/
+
+# 2. Check recent commits touching the option (catches changes never backported to the PRD)
+git log -n 5 -S "retry_policy" --oneline
+
+# 3. Verify live CLI help text and out-of-range error behavior in a clean environment
+myservice --help | grep -A 4 "retry"
+myservice --max-retries=-1
+```
+
+In this scenario, those three checks already give you roughly 80% of the draft:
+- **`max_retries`:** integer, defaults to `3`, valid range `0–10` (`0` disables retries; `-1` fails validation immediately);
+- **`retry_policy`:** accepts `none`, `connect_only` (default), or `read_timeout`—and the commit history reveals that the PRD's old `all` enum was deleted last week, saving you from documenting a nonexistent value.
+
+Only two or three runtime boundaries remain hard to tell at a glance (for instance, whether `read_timeout` skips non-idempotent writes, and whether config reloads affect existing connections). Those are the exact questions worth bringing to an engineer.
+
+## Confirming details with engineers: send true/false checks, not open interviews {#ask-engineers}
+
+Be honest about how engineers work: almost nobody enjoys a chat ping saying “Got 30 minutes to walk me through retries?” or an open-ended “Anything users should watch out for in 2.4?” Mid-debugging, that sounds like being asked to improvise a documentation outline on the spot.
+
+What engineers *do* respond to quickly is a **concrete draft with numbered true/false checks**—a friendly cousin of Cunningham's Law: ask an open-ended question and wait two days; send a specific draft with a slightly stale number or enum and someone will reply in three minutes to correct you (“Drop `all`—we removed that last week, and the threshold is 1s, not 500ms!”).
+
+Draft the first 80% from source and PR diffs, then send two or three numbered boundary checks so an engineer can answer in one line and get right back to work:
+
+<SmePromptTransformer locale="en" />
+
+### Three useful habits {#verification-habits}
+
+1. **Focus on limits and failure cases:** you can test the happy path yourself; save engineer time for `0`, negative values, transaction rollbacks and active-session scope (see the [reference verification table](../information-design/reference.md#zero-ambiguity)).
+2. **Group 2–4 numbered questions in one message:** numbered items let an engineer reply briefly (“1 yes; 2 new connections only”) without repeated interruptions.
+3. **Record verbal answers in writing:** note confirmed behavior on the PR or ticket so nobody has to re-ask during the next release review.
+
+## Keep unverified details visible in drafts {#track-unknowns}
+
+Avoid smoothing over unknown limits with generic warnings (“enable carefully depending on your workload”). Polished guesses blend into prose and slip straight into production.
+
+Staying with our `retry_policy` draft, mark open questions explicitly and clear every marker before merge:
+
+```markdown
+`retry_policy` controls which failures trigger automatic retries: `none`, `connect_only` (default), or `read_timeout`, paired with `max_retries` (default `3`, range `0–10`).
+
+<!-- TODO(verify @gateway-team): Under read_timeout, are non-idempotent writes (such as INSERT) skipped automatically? -->
+> **[Pending verification]** Retry handling for timed-out write statements under `read_timeout`, and whether config reloads apply to existing persistent connections.
+```
+
+If a rare scenario cannot be tested before release, state the verified scope plainly (“Verified on single-node deployments; multi-region failover timing has not been tested”) instead of guessing.
+
+## Check changes earlier in the release cycle {#shift-left}
+
+Hearing about new flags the day before launch leaves no time to test or get answers. Three lightweight touchpoints help catch changes early:
+
+- **Option and enum naming (before QA):** review new flag names, enum values and error strings briefly; fixing an obscure enum (`mode=1/2`) early saves paragraphs of explanation later.
+- **QA testing window:** run your draft on staging with edge inputs (`max_retries=-1`, `11`, removed enums); boundary bugs filed by QA often become the most useful troubleshooting notes.
+- **PR merge checklist (DoD):** keep a short [documentation impact check](../workflow/index.mdx#review-habits) in code PR templates so default shifts, enum edits and breaking changes are flagged at merge time.
+
+## Review checklist {#checklist}
+
+- Were defaults, enums, CLI outputs and UI names checked against the target build or merged code rather than an early PRD?
+- Did you inspect PR diffs and config definitions first, narrowing questions to 2–4 concrete checks?
+- Are open questions marked clearly in drafts instead of covered with vague advice?
+- Were common out-of-range and failure messages collected from tests or error branches?
+
+Next: prepare maintainable diagrams in [diagrams, screenshots and terminal demos](../markup/visual-assets.mdx), or structure the document as a [concept](../information-design/concept.md), [procedure](../information-design/task.md) or [troubleshooting guide](../information-design/troubleshooting.mdx).

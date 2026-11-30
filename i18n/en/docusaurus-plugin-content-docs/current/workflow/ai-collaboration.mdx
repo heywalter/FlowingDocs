@@ -1,0 +1,104 @@
+---
+title: "AI-assisted authoring and review: boundaries and repository rules"
+sidebar_label: AI collaboration and rules
+sidebar_position: 3
+description: "Define clear boundaries between AI drafting/review and human verification, and encode repository constraints with layered AGENTS.md files."
+keywords:
+  - AI Technical Writing
+  - AGENTS.md
+  - AI Documentation Review
+  - Codex Code Review
+  - Documentation Engineering
+image: /img/flowingdocs.png
+tags:
+  - ai-collaboration
+  - quality-gates
+  - docs-as-code
+  - documentation-engineering
+---
+
+import AgentRuleInspector from '@site/src/components/DocsWorkflow/AgentRuleInspector';
+
+Feeding raw code or early specs to a language model to generate customer-facing pages in one shot often produces fluent drafts with three hidden flaws: they follow internal implementation order instead of user tasks, invent plausible behavior where specs are silent, or quietly alter public routes and commands during edits.
+
+Drawing on this repository's workflow (see [verified AI documentation workflows](/en/blog/ai-docs-engineering-practice/) and [AI review with Codex](/en/blog/ai-content-review-with-codex/)), this page covers what to delegate to AI, what must remain under human verification, and how to constrain tools with `AGENTS.md`.
+
+## Splitting work between AI tools and human authors {#division-of-work}
+
+AI tools handle structured synthesis and cross-file comparison well when given explicit inputs, while humans remain responsible for unverified behavior and reader boundaries:
+
+| Stage | Good fit for AI assistance | Requires human confirmation |
+| --- | --- | --- |
+| **Scoping changes** | Reading PR diffs, config schemas and test logs to list affected options, endpoints and existing pages | Deciding which internal details stay private and what the primary user path should be |
+| **Drafting & rewriting** | Structuring drafts by topic genre ([concept](../information-design/concept.md), [task](../information-design/task.md), [reference](../information-design/reference.md)), formatting config diffs, summarizing commits into release-note drafts | Running commands against the target build, checking `0` or timeout edge cases, and marking open unknowns |
+| **Localization** | First-pass translation constrained by a glossary, checking whether newly added source paragraphs were skipped | Checking actual UI labels in the localized product and confirming locale-specific examples |
+| **PR review** | Spotting broken cross-page references, conflicting defaults across pages, or claims missing scope conditions | Deciding which findings apply and calibrating warning severity to real operational risk |
+
+A practical rule of thumb: **models help surface questions and organize structure, never establish technical truth.** Where code or test evidence is missing, keep an explicit pending note instead of letting a model guess.
+
+## Encoding repository constraints in `AGENTS.md` {#agents-md}
+
+Without repository-specific instructions, generic AI reviewers act like copy editors, suggesting subjective wording rewrites while missing broken `slug` routes or missing locale updates.
+
+Compare review output on the same pull request with and without repository rules:
+
+<AgentRuleInspector locale="en" />
+
+### What belongs in a documentation `AGENTS.md` {#agents-md-content}
+
+Keep instruction files concise (under roughly a hundred lines) and focused on **repository facts, severity definitions and hard boundaries** rather than general prose advice:
+
+```markdown
+# AGENTS.md
+
+## Repository facts
+- Default-locale source files live in `docs/`; English localized files live in `i18n/en/.../current/`.
+- `onBrokenLinks` is set to `warn`; a green build does not prove every link or `#id` anchor resolves.
+
+## Review severity
+- `P1`: Breaks links, `slug` values, heading anchors, Front Matter, navigation or locale routing, or instructs users to run wrong commands.
+- `P2`: Semantic drift, missing translated sections, inconsistent terminology, or performance claims missing test conditions.
+- `P3`: Minor ambiguity (subjective style preference alone is not a finding).
+
+## Editing boundaries
+- Do not casually rewrite commands, code blocks, config keys, UI labels or published `slug` fields.
+```
+
+### Layering rules by subdirectory {#directory-scoping}
+
+When a repository mixes source docs, localized trees and generated folders, place scoped `AGENTS.md` files closer to those subdirectories:
+
+- **Root `AGENTS.md`:** repository layout, build validation commands and review severity tiers;
+- **Locale folder `i18n/en/AGENTS.md`:** source-of-truth rules, banning silent `slug` changes, and verifying real product UI labels;
+- **Generated or archived folders:** a short note stating that files are script-generated and must not be edited by hand.
+
+## Pairing local checks with PR-level review {#layered-ai-review}
+
+Not every contributor runs the same local tools. Splitting automated review into two stages keeps adoption simple:
+
+1. **Fast local pre-checks before commit:** run [Vale](https://vale.sh/) or offline [DocSifter](https://github.com/heywalter/docsifter) (see [automated prose review](./review-and-ci.mdx#prose-review)) to clear typos, casing and banned phrases locally without sending unpublished drafts to external APIs.
+2. **Consistent semantic review on pull requests:** run an `AGENTS.md`-aware reviewer (such as Codex Cloud Review) on every PR to catch cross-page contradictions, missed sidebar updates, unscoped claims and translation drift even when a contributor skipped local checks.
+
+Whenever a real bug slips past review or a noisy false alarm recurs, fold that lesson back into `AGENTS.md` or your lint rules so the constraint persists across future contributions.
+
+## Preventing UI doc and screenshot drift with source diffs and Playwright {#ui-code-sync}
+
+Console walkthroughs and UI screenshots go stale quietly: a frontend PR renames a menu item, moves a button or adds a required form field, and the documentation build stays green until a reader gets stuck. Combining frontend code visibility with AI coding assistants moves detection right into code review:
+
+1. **Diff frontend route and i18n files against related docs**
+   Menu paths, button labels, option enums and validation messages usually live in frontend route tables and locale bundles (`locales/en.json`, `routes.ts`). When a frontend PR modifies those files, an AI agent can compare the diff against mapped documentation folders and flag specific lines where menu names changed or new required fields are missing from task steps.
+2. **Use AI assistance to maintain fixed Playwright verification and capture scripts**
+   For frequently visited console guides, use AI coding tools to write and maintain deterministic Playwright scripts alongside frontend components (pairing with [screenshot conventions](../markup/visual-assets.mdx#screenshots)):
+   - **Path verification:** run documented click paths (such as “Settings → Network → Enable TLS”) in staging so removed or moved controls fail loudly;
+   - **Reproducible, scrubbed recaptures:** render seeded demo data at a fixed viewport and capture target widgets via stable `data-testid` or ARIA role locators (`getByRole`), keeping crops consistent without exposing production data.
+
+Keep two limits in mind: rely on stable `data-testid` attributes or semantic ARIA roles rather than brittle CSS class selectors so layout tweaks do not trigger false alarms, and leave framing judgment—whether a step actually needs a screenshot at all—to human review.
+
+## Review checklist {#checklist}
+
+- Were commands, defaults and edge cases in AI-drafted sections verified against the target build or source code?
+- Does the repository include a concise `AGENTS.md` defining directory layout, routing rules and review severity?
+- Are AI edits prevented from silently changing code blocks, config keys, UI strings and public `slug` values?
+- Do workflows for unreleased or confidential features respect local-vs-cloud data boundaries?
+
+Next: for maintaining multiple locales in sync, continue to [multilingual documentation and sync](./localization.mdx); to structure published pages for search and retrieval tools, see [search, SEO, and AI-readable delivery](../publishing/search-and-ai.mdx).

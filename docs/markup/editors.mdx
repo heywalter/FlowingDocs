@@ -1,0 +1,154 @@
+---
+title: "写作环境与编辑器：按角色和格式选择工具"
+sidebar_label: 写作环境与编辑器
+sidebar_position: 2
+description: "按团队角色与文档格式对比 VS Code / Cursor / Trae、JetBrains IDE、Typora、Obsidian、Web IDE 与专业 XML 工具，说明预览差异与源码约定。"
+keywords:
+  - Markdown 编辑器
+  - VS Code
+  - Cursor
+  - Trae
+  - Obsidian
+  - Typora
+  - Docs-as-Code
+  - 写作环境
+image: /img/flowingdocs.png
+tags:
+  - editors
+  - tooling-tradeoffs
+  - markup-languages
+  - docs-as-code
+---
+
+import EditorRecommender from '@site/src/components/DocsWorkflow/EditorRecommender';
+import RenderDivergenceDiagram from '@site/src/components/DocsWorkflow/RenderDivergenceDiagram';
+
+选择写作工具时，除了个人顺手程度，还需要考虑文件提交进仓库后的兼容性。例如笔记软件里常用的双链语法和全局附件目录，在本地预览正常，合入静态站点或导出 PDF 时却可能变成死链或丢图。下面按参与角色与源格式对比常见工具，并拆解本地预览与最终构建不一致的原因。
+
+## 按参与角色和源格式缩小选择 {#choose-by-scenario}
+
+按参与协作的人员构成与仓库主力源格式，常见写作工具组合与取舍如下：
+
+<EditorRecommender />
+
+## 四类常见写作环境对比 {#four-paths}
+
+### 1. 代码编辑器：VS Code / Cursor / Trae 与 JetBrains IDE {#ide-path}
+
+文档直接放在 Git 仓库里时，代码编辑器往往切换成本最低，看代码、改文档和查 Diff 都在同一个窗口完成。Cursor、Trae 等基于 VS Code 生态的 AI 编辑器还可以直接结合仓库源码核对参数名、术语和跨页链接（技术结论仍需回到代码或实测确认）。
+
+- **适用情况**：研发主导，或技术写作者直接通过分支和 PR 维护文档的团队。
+- **JetBrains IDE（IntelliJ IDEA / WebStorm 等）**：如果团队日常已经在用 JetBrains，其内置 Markdown 预览和 AsciiDoc 插件已经比较完善，不必单独再装一套编辑器。
+- **常用插件（VS Code 生态）**：保持精简即可，通常需要实时预览、按相对路径保存截图，以及按需开启的语法或术语检查（`markdownlint`、[Vale](https://vale.sh/)）；写 AsciiDoc 时安装官方 AsciiDoc 插件。
+- **局限**：不熟悉开发的协作者初次配置 Git、运行环境和插件时有一定门槛。
+
+如果团队统一使用 VS Code、Cursor 或 Trae，可以在 `.vscode/extensions.json` 中列出推荐插件，新成员按需安装即可：
+
+```json
+{
+  "recommendations": [
+    "davidanson.vscode-markdownlint",
+    "chrischinchilla.vale-vscode",
+    "asciidoctor.asciidoctor-vscode"
+  ]
+}
+```
+
+### 2. 独立写作工具：Typora 与 Obsidian {#wysiwyg-path}
+
+所见即所得和知识库检索体验很适合起草长文，但在接入 Docs-as-Code 仓库前，通常需要先调整默认配置：
+
+| 工具 | 优势 | 接入文档仓时的常见问题 |
+| --- | --- | --- |
+| **Typora** | 即时渲染、表格编辑直观、内置 Pandoc 导出单篇 PDF/Word | 默认图片路径可能指向本机目录；部分扩展语法（高亮、下划线、脚注变体）不一定被目标站点原样支持 |
+| **Obsidian** | 长文目录组织、多文件检索和资料整理能力强 | 默认使用 `[[wikilink]]` 与全局附件目录，直接提交到 Docusaurus 或 MkDocs 容易产生断链和缺图 |
+
+用 Obsidian 起草文档时，建议先在库设置中关闭 Wikilinks（改用标准相对路径 Markdown 链接），并将新附件存放位置设为“当前文件所在目录的子文件夹”；使用 Typora 时也应将插入图片设置为相对路径。
+
+### 3. 浏览器编辑入口：Web IDE 与在线文档桥接 {#browser-path}
+
+产品、客服、解决方案或法务同事通常只需要修改几处说明或补充限制条件。如果要求他们配置本地开发环境，协作往往会停滞。
+
+- **小幅修改**：在文档站页脚保留“编辑此页”链接，跳转到 GitHub 或 GitLab 网页直接编辑并生成 PR，或使用 `github.dev` / GitLab Web IDE。
+- **高频非研发维护**：可评估基于 Git 的内容管理界面（如 [Decap CMS](https://decapcms.org/)、[TinaCMS](https://tina.io/)），将表单与正文改动直接保存为仓库提交。
+- **在线文档起草桥接**：允许在飞书、Notion 或 Google Docs 完成早期讨论和批注，定稿后再由文档负责人整理为规范 Markdown 入仓。不建议直接从富文本大段复制粘贴，剪贴板容易带入临时外链图片、内联 `<span style="...">` 和全角引号。
+
+### 4. 结构化 XML 工具：Oxygen XML 等 {#structured-path}
+
+如果文档库采用 [DITA](./index.mdx?syntax=dita&exercise=intro) 组织多套手册和复用片段，不适合在普通文本编辑器里手写 XML 标签。这类项目通常需要配套支持 DTD/Schema 校验、可视化管理 Map 和 `conref` 的专用工具（例如 Oxygen XML Editor / Author），并为参与审阅的研发提供浏览器端批注入口。
+
+## 为什么本地预览正常，发布后却变样？ {#preview-divergence}
+
+编辑器自带的预览器、GitHub 网页视图和静态站点构建器，各自支持的 Markdown 扩展并不相同：
+
+<RenderDivergenceDiagram />
+
+判断一种语法是否适合放进仓库，标准是目标构建和交付链能否正确解析它，包括网页静态站点以及计划使用的 [PDF 或 Word 导出流程](../publishing/offline-export.mdx)。
+
+## 多人协作时的源码一致性约定（按需启用） {#repo-baseline}
+
+既然文档工程强调内容与样式分离（字体、间距和配色由网站主题或导出模板决定），为什么不少仓库里仍会出现 `.editorconfig` 或 `markdownlint`？
+
+它们只约束纯文本源码本身的一致性，不涉及视觉样式，主要解决多人、跨系统提交时的三类问题：
+
+1. **减少无意义的 Git Diff**：Windows 默认使用 `CRLF`，macOS 和 Linux 使用 `LF`，不同编辑器的列表缩进也可能不一致。统一换行符和缩进后，修改一句文字不会导致整篇文件标红。
+2. **拦截粘贴带入的内联样式**：从网页、Word 或在线文档直接复制时，容易混进 `<span style="color:...">` 或多余的 `<div>`，反而破坏后续主题和模板的样式分离。
+3. **保持标题层级连续**：从 `#` 直接跳到 `####`，会让自动生成的侧边栏目录、PDF 书签和 Word 大纲层级出现错位。
+
+:::tip 什么时候配置，什么时候不必配
+单人维护或两三人的小团队起步阶段，可以先不配置 `markdownlint`，守住两条习惯即可：正文只写语义结构（不带内联样式），图片全部使用相对路径。等协作者变多、跨系统提交频繁出现多余 Diff 或粘贴污染时，再按需加入下面的配置。
+:::
+
+### 1. 统一编码与换行符（`.editorconfig`） {#editorconfig}
+
+```ini
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{md,mdx}]
+indent_style = space
+indent_size = 2
+trim_trailing_whitespace = false
+```
+
+`[*.{md,mdx}]` 保留行尾空格是为了避免误删 Markdown 中用两个尾随空格表示的硬换行；如果团队不使用双空格换行，可以统一设为 `true`。
+
+### 2. 检查标题层级与内联 HTML（`.markdownlint.jsonc`，可选） {#markdownlint}
+
+规则不必全部开启，先保留直接影响结构解析和迁移的几项：
+
+```json
+{
+  "default": true,
+  "MD013": false,
+  "MD024": { "siblings_only": true },
+  "MD033": {
+    "allowed_elements": ["details", "summary", "Tabs", "TabItem"]
+  },
+  "MD041": false
+}
+```
+
+- 关闭 `MD013`（行宽限制），避免按固定列宽强制折行影响中文段落或长链接；
+- 将 `MD024` 限制为同级检查，允许不同章节下出现相同小标题（例如每节都含“示例”）；
+- 用 `MD033` 列出允许使用的 HTML/JSX 标签，在保留折叠块与标签页的同时拦住复制粘贴带入的内联样式；
+- 关闭 `MD041`（首行必须是一级标题），适配在 Front Matter 中声明 `title` 的静态站点页面。
+
+### 3. 资源路径与提交前验证 {#asset-paths}
+
+- **图片存放在相对路径或约定的静态目录**：不使用本机绝对路径（如 `C:\Users\...` 或 `/Users/...`），也不依赖容易过期的聊天软件图床链接。
+- **以真实构建结果为准**：编辑器预览适合顺读文字；涉及表格、提示框、组件或跨页链接时，在本地预览服务（如 `pnpm start`）或 PR 预览页中确认。
+
+## 自查清单 {#checklist}
+
+- 不熟悉 Git 的协作者是否有合适的网页修改或反馈入口？
+- 编辑器私有语法（双链、扩展提示框、本机图片路径）是否已在提交前转为标准写法？
+- 正文是否保持纯语义，没有从网页或 Word 粘贴进残留的内联样式？
+- 预览方式与最终交付渠道（静态站点、PDF/Word）是否按同一套语法口径校验？
+
+下一步：确定编辑器后，可以继续看[图表、截图与终端演示](./visual-assets.mdx)，或查看[版本管理与 Git 协作](../workflow/index.mdx)。

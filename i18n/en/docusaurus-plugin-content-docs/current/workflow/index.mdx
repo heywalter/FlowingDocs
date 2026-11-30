@@ -1,0 +1,140 @@
+---
+title: "Version control and collaboration: maintaining Markdown in Git"
+sidebar_label: Git and branch workflow
+sidebar_position: 1
+description: "Practical Git workflows for docs: repo layout, PR preview reviews, semantic line breaks, Git history vs published versions and binary assets."
+keywords:
+  - Markdown Version Control
+  - Git Workflow
+  - Docs-as-Code
+  - Semantic Line Breaks
+  - PR Preview
+  - CODEOWNERS
+  - Documentation Versioning
+image: /img/flowingdocs.png
+tags:
+  - git-workflow
+  - version-control
+  - docs-as-code
+  - documentation-engineering
+---
+
+import SemanticDiffDemo from '@site/src/components/DocsWorkflow/SemanticDiffDemo';
+import { GitCollabFlow, VersionLayerDiagram } from '@site/src/components/DocsWorkflow/GitWorkflowDiagrams';
+
+Maintaining Markdown in Git brings up a set of documentation-specific choices beyond basic Git commands: where documentation should live, how non-engineers review changes, why small edits create large diffs, how repository history differs from published product versions, and how to keep screenshots from bloating the repo.
+
+This page records practical approaches and trade-offs for each of those questions.
+
+## A documentation pull-request workflow {#pr-loop}
+
+In Docs-as-Code workflows, CI handles mechanical checks while human reviewers work best against rendered pages:
+
+<GitCollabFlow locale="en" />
+
+When product managers, support engineers or QA review docs, set up PR preview deployments early (for example via Netlify, Vercel or Cloudflare Pages). Reviewing a live preview URL makes layout issues and missing steps much easier to spot than reading raw Markdown diffs.
+
+## Same repository as code, or a dedicated docs repo {#repo-strategy}
+
+Each layout has clear trade-offs depending on release cadence and whether one site covers multiple services:
+
+| Dimension | In-repo (`repo/docs/`) | Dedicated docs repo (`product-docs/`) |
+| --- | --- | --- |
+| **Sync with code** | Engineers can update docs in the same PR as API or config changes | Requires cross-repo coordination; docs can lag behind code releases |
+| **Access and CI load** | Writers need code-repo access; filter code CI with `paths` so doc edits stay fast | Cleaner permission boundary for external or non-engineering contributors |
+| **Multi-product portals** | Service docs remain split across repos and need aggregation tools (such as Antora) | Straightforward to combine multiple modules and guides in one site |
+| **Common fit** | Open-source libraries, single services, CLI/API-tight teams | Multi-product portals, help centers, dedicated documentation teams |
+
+When docs sit beside code, avoid running long application test suites on doc-only edits—while accounting for whether that workflow is a **required status check** on protected branches:
+- **Non-required workflow:** workflow-level `paths-ignore: ['docs/**']` safely skips the entire run;
+- **Required branch-protection check:** skipping the whole workflow with `paths-ignore` leaves doc-only PRs permanently stuck in `Pending` (`Waiting for status to be reported`). Instead, let the workflow trigger on all PRs and use path filtering inside the job (such as `dorny/paths-filter`) to skip only the slow test steps while still reporting a passing check, or scope required checks by path via repository rulesets. For documentation checks themselves, see [reviews and automated checks](./review-and-ci.mdx) and the [workflow snippet](../information-design/index.mdx#ci-gates).
+
+## Semantic line breaks for readable diffs {#semantic-line-breaks}
+
+Plain-text version control compares files line by line. Putting an entire paragraph on one line, or rewrapping at 80 columns, marks the whole paragraph as changed even when only a single number changed.
+
+Below is how the same single-number edit looks under both line-break styles:
+
+<SemanticDiffDemo locale="en" />
+
+### Two practical caveats {#line-break-caveats}
+
+- **Test CJK rendering before adopting single newlines:** CommonMark turns a single newline inside a paragraph into a space. That works naturally in English, while some older renderers insert an unwanted space between Chinese sentences unless normalized. Check your site builder and PDF converter first.
+- **Keep formatting sweeps in separate commits:** mixing rewrapping with factual edits hides the real change and reduces the usefulness of `git blame`.
+
+## Keeping documentation aligned with code changes {#review-habits}
+
+Light checks inside the existing pull-request process work more reliably than manual reminders:
+
+### 1. Assign reviewers automatically with `CODEOWNERS` {#codeowners}
+
+List owners by path in a repository-root `CODEOWNERS` file (recognized by both GitHub and GitLab; if stored in a hidden folder, GitHub reads `.github/CODEOWNERS` whereas GitLab reads `.gitlab/CODEOWNERS`):
+
+```text
+# Replace example-org with your org; GitHub teams require @org/team (bare @name resolves as a user)
+/docs/                          @example-org/docs-team
+
+# Module-specific technical verification
+/docs/information-design/       @example-org/docs-team @example-org/backend-leads
+/docs/publishing/               @example-org/docs-team @example-org/frontend-leads
+```
+
+Listed users or teams must also hold explicit `write` access to the repository for review requests to trigger.
+
+### 2. Add a documentation check to the PR template {#pr-template}
+
+Keep two lines in `.github/pull_request_template.md` so code authors note whether user-facing docs are affected:
+
+```markdown
+## Documentation impact
+- [ ] Updated affected guides, parameters or examples
+- [ ] No user-facing behavior, configuration or troubleshooting changes
+```
+
+### 3. Separate technical review from editorial review {#review-split}
+
+State what you want each reviewer to check in the PR description:
+- **Engineers:** verify version scope, defaults, timing, error codes and command output against current behavior.
+- **Writers and peers:** check prerequisites, terminology consistency, links and whether examples stand on their own.
+
+## Git history versus published product versions {#git-vs-product-versions}
+
+Git commits and branches let maintainers inspect change history. The `v1.x / v2.x` switcher on a documentation site publishes separate product snapshots for readers:
+
+<VersionLayerDiagram locale="en" />
+
+Weigh the ongoing cost before enabling multi-version docs:
+
+- **Continuously updated SaaS or single-track tools:** inline notes such as “Added in 2.3” are usually cheaper to maintain than parallel version trees.
+- **Self-hosted software, databases or frameworks with multiple supported major versions:** branch-based builds (Antora, Read the Docs) or snapshot folders ([Docusaurus versioning](../publishing/index.md#choose-tools)) make sense when readers genuinely stay on older releases.
+- **Define a backport policy:** for example, backport security warnings and factual corrections to older versions, and keep minor phrasing edits on `main`.
+
+## Managing screenshots and binary files {#binary-assets}
+
+Git compresses plain text well, whereas replaced multi-megabyte screenshots remain in `.git` history permanently and gradually slow down clones.
+
+Common practices:
+1. **Prefer text diagrams or compact vectors:** use Mermaid or editable SVGs for flowcharts and architecture diagrams (see [visual asset formats](../markup/visual-assets.mdx)).
+2. **Compress screenshots before committing:** convert to WebP or optimized PNG (ideally under 200 KB) with descriptive filenames instead of `image1.png`.
+3. **Keep large archives, PDFs and videos out of regular Git history:** use [Git LFS](https://git-lfs.com/) or external storage and release assets.
+
+If using Git LFS, declare tracked extensions in `.gitattributes`:
+
+```text
+*.pdf filter=lfs diff=lfs merge=lfs -text
+*.zip filter=lfs diff=lfs merge=lfs -text
+*.mp4 filter=lfs diff=lfs merge=lfs -text
+```
+
+## When Git is not needed {#when-not-git}
+
+Git adds auditability, reviewable diffs and CI checks, along with onboarding and merge overhead. For temporary meeting notes, early proposals, or internal material edited mostly by teams who do not use repositories, online collaborative docs or self-hosted timeline storage (see [Nextcloud file versioning notes](/en/blog/nextcloud-self-hosted-cloud-storage/)) are often more practical. Move content into Git when version alignment or automated validation starts to pay off.
+
+## Review checklist {#checklist}
+
+- Do contributors know which branch to edit and where to open the PR preview URL?
+- Are documentation checks isolated in fast CI jobs rather than waiting on unrelated application tests?
+- Does the team agree on line breaks and image paths to limit diff noise?
+- Have you distinguished repository history from the maintenance cost of publishing multiple product versions?
+
+Next: continue to [reviews and automated checks](./review-and-ci.mdx) and [AI-assisted authoring and review](./ai-collaboration.mdx), or compare [static site generators](../publishing/index.md) with [offline PDF and Word export](../publishing/offline-export.mdx).

@@ -1,0 +1,139 @@
+---
+title: "Diagrams, screenshots and terminal demos: maintainable visual formats"
+sidebar_label: Diagrams and screenshots
+sidebar_position: 3
+description: "Compare Mermaid diagrams, editable .drawio.svg vectors, UI screenshots and VHS terminal demos across dark mode, localization and PDF/Word export."
+keywords:
+  - Diagrams as Code
+  - Mermaid
+  - drawio.svg
+  - Documentation Screenshots
+  - VHS Terminal Recorder
+  - Dark Mode Diagrams
+image: /img/flowingdocs.png
+tags:
+  - diagrams
+  - markup-languages
+  - tooling-tradeoffs
+  - docs-as-code
+---
+
+import AssetFormatChooser from '@site/src/components/DocsWorkflow/AssetFormatChooser';
+import AsciinemaTerminalDemo from '@site/src/components/DocsWorkflow/AsciinemaTerminalDemo';
+
+Clear visuals help readers grasp structure and flow, yet images are also the parts of documentation that go stale fastest. UI changes, dark mode and offline exports all affect which format is practical to maintain.
+
+This page compares common visual formats across version control, future editing, dark-mode contrast and multi-format export.
+
+## Compare three common diagram formats {#choose-asset-type}
+
+The comparison below shows how three diagram formats behave across light/dark backgrounds and future updates:
+
+<AssetFormatChooser locale="en" />
+
+### 1. Diagrams as Code (Mermaid / D2 / PlantUML): for flows and sequences {#diagrams-as-code}
+
+Request sequences, state transitions and decision flows work well directly inside Markdown. With [Mermaid](https://mermaid.js.org/) (enabled on this site):
+
+````markdown
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant P as Connection Pool
+    participant DB as Primary DB
+    C->>P: Request session
+    P->>DB: Health check (ping)
+    DB-->>P: OK
+    P-->>C: Return active connection
+```
+````
+
+The output adapts to light and dark themes automatically, and label changes show up as ordinary lines in Git diffs:
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant P as Connection Pool
+    participant DB as Primary DB
+    C->>P: Request session
+    P->>DB: Health check (ping)
+    DB-->>P: OK
+    P-->>C: Return active connection
+```
+
+- **Limits:** once a diagram passes roughly 12–15 nodes or requires exact spatial placement (such as multi-zone network layouts), automatic layout engines produce crowded crossings; a dedicated vector editor works better.
+
+### 2. Editable SVGs (`.drawio.svg` / `.excalidraw.svg`): for architecture diagrams {#editable-svg}
+
+A common issue with architecture diagrams is committing only a flattened `arch.png`, leaving no editable source when a node needs updating later.
+
+Exporting an **SVG with embedded source data** avoids that split. In [diagrams.net / Draw.io](https://www.diagrams.net/), use `File → Export as → SVG` with **Include a copy of my diagram** checked and save it as `arch.drawio.svg`:
+
+- **One file for display and editing:** reference it with standard Markdown `![Architecture](./img/arch.drawio.svg)`, and open the exact same file in Draw.io whenever labels or translations change.
+- **Dark-mode legibility:** avoid transparent backgrounds with black lines and text. Placing a subtle light card fill (`#f8fafc`) inside the SVG keeps contrast steady across dark pages and printed PDFs.
+- **Offline Word compatibility:** as noted in [offline export caveats](../publishing/offline-export.mdx#common-pitfalls), rasterize complex SVGs to high-DPI PNGs during export if recipients open `.docx` files in older Office suites.
+
+### 3. UI screenshots: crop tightly, remove secrets and keep code in text {#screenshots}
+
+Screenshots take the most effort to keep current. Before capturing one, check whether a menu path (“In Settings → Network, enable TLS”) is already sufficient. When a screenshot genuinely helps locate a control:
+
+1. **Crop to the relevant control and immediate context:** avoid full-desktop captures where text shrinks and unrelated sidebar edits force recaptures.
+2. **Do not replace CLI commands, configs or error logs with screenshots:** readers need to copy commands, and search cannot index error codes inside pixels.
+3. **Scrub sensitive details before commit:** remove real keys, customer addresses, internal IPs (use RFC 5737 documentation addresses such as `192.0.2.10` or `example.com`) and browser bookmark bars.
+4. **Automate recurring captures with Playwright scripts (maintained with AI assistance):** for rapidly changing UIs, keep a small Playwright script using a fixed viewport (`1280×720`, `deviceScaleFactor: 2`), seeded test data (cleanly scrubbed by design), and stable selectors (`data-testid` or ARIA roles) with `locator.screenshot()`. AI coding tools can help generate and update these scripts alongside frontend changes, simultaneously validating that documented navigation paths still work (see [preventing UI doc drift with source diffs and Playwright](../workflow/ai-collaboration.mdx#ui-code-sync) and [layered verification suites](../workflow/review-and-ci.mdx#verification-cases)).
+
+### 4. Terminal demos: copyable recordings (`asciinema`) and scripted renders (`VHS`) {#terminal-demos}
+
+Manual screen recordings of terminal sessions rarely stay consistent in font size and have to be rerecorded after every flag change. Documentation repositories typically choose between two approaches:
+
+| Approach | Tool | Source & output | Key strength & fit |
+| --- | --- | --- | --- |
+| **Copyable interactive recording** | [asciinema](https://asciinema.org/) + `asciinema-player` | Lightweight plain-text `.cast` file (a few KB, Git-friendly) | Crisp vector text on the web; **readers can pause at any frame and copy commands or output directly** |
+| **Declarative scripted animation** | [VHS](https://github.com/charmbracelet/vhs) | Plain-text `.tape` script → `.gif` / `.mp4` / `.webm` | Regenerates deterministically in CI and embeds in GitHub READMEs or offline files, though output is non-copyable pixels |
+
+With **asciinema**, record a copyable terminal session into `.cast`, and optionally convert it to a GIF via [`agg`](https://github.com/asciinema/agg) for platforms that disallow JS players:
+
+```bash
+# Record one command to plain-text .cast (-i 2 caps idle pauses at 2 seconds)
+asciinema rec -i 2 -c "mysqld --version" demo.cast
+
+# Replay locally in the terminal (Space pauses, Ctrl+C exits)
+asciinema play demo.cast
+
+# Optional GIF fallback for GitHub READMEs or offline docs
+agg demo.cast demo.gif
+```
+
+Below is a `.cast`-style replay of a MySQL login and query session (on the web, pause anytime to select and copy SQL commands directly from the terminal):
+
+<AsciinemaTerminalDemo locale="en" />
+
+With **VHS**, commit a declarative `.tape` script to regenerate `.gif`, `.mp4`, `.webm` or PNG frames:
+
+```text
+Output demo.gif
+Set FontSize 15
+Set Width 760
+Set Height 320
+
+Type "mysqld --version"
+Enter
+Sleep 1.5s
+```
+
+When a command changes, re-running `vhs demo.tape` updates the asset cleanly. With either tool, if you record live SQL queries against a disposable test container, authenticate non-interactively via a local test option file (for example `mysql --defaults-extra-file=./test.cnf -e "SELECT VERSION();"`)—bare `mysql -p` stalls waiting for an interactive password prompt, and inline passwords belong out of recorded transcripts.
+
+## Pair diagrams with text {#text-pairing}
+
+Keep essential information in prose alongside any diagram (see [pairing diagrams with text](../information-design/concept.md#visuals)):
+- **State the main takeaway and arrow meaning:** clarify whether solid and dashed lines represent synchronous calls, data flow or asynchronous replication.
+- **Write useful `alt` text:** prefer `![Connection pool fails over to replica](./img/failover.drawio.svg)` over `![image1](./img/1.png)` for accessibility, fallback display and search.
+
+## Review checklist {#checklist}
+
+- Are commands, configuration values and error text also written as copyable plain text?
+- Do architecture diagrams retain editable source data (Mermaid or `.drawio.svg`)?
+- Are lines, arrows and labels still readable in dark mode?
+- Are screenshots tightly cropped, scrubbed of sensitive values and compressed (see [binary assets](../workflow/index.mdx#binary-assets))?
+
+Next: see how clear text structure applies to [troubleshooting guides](../information-design/troubleshooting.mdx) and [release notes and migration](../information-design/release-notes.mdx).

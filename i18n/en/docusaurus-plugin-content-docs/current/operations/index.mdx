@@ -1,0 +1,103 @@
+---
+title: "Feedback, upkeep, and deprecation: maintaining docs after launch"
+sidebar_label: Feedback, upkeep, and deprecation
+sidebar_position: 1
+description: "Use zero-result search queries and support tickets to guide edits, audit pages by decay rate, and retire deprecated features without dead 404s."
+keywords:
+  - Documentation Maintenance
+  - Reader Feedback
+  - Content Decay
+  - Feature Deprecation
+  - 301 Redirects
+image: /img/flowingdocs.png
+tags:
+  - content-maintenance
+  - information-architecture
+  - user-experience
+  - docs-as-code
+---
+
+import DeprecationLifecycleDemo from '@site/src/components/DocsWorkflow/DeprecationLifecycleDemo';
+
+Shipping a new documentation page is only the first half of the job. As products evolve, defaults shift, older APIs retire, and readers search with terms that differ from your headings. Without steady upkeep, a documentation set loses trust within a couple of releases.
+
+This page covers three post-launch routines: collecting feedback that points to concrete edits, auditing pages according to how fast they go stale, and retiring deprecated pages cleanly.
+
+## Feedback signals that actually point to edits {#actionable-feedback}
+
+Raw page views and average time-on-page rarely tell you whether a page works: twelve minutes on a troubleshooting page could mean thorough reading or repeated failed attempts. Likewise, a bare thumbs-down counter without context leaves authors guessing which sentence failed.
+
+Three signals translate much more directly into fixes:
+
+1. **Zero-result search queries:** readers search for `allowlist` and get nothing because your pages only say `access control list (ACL)`. Checking zero-result search logs periodically and adding common synonyms to headings or opening lines is one of the highest-return edits you can make.
+2. **Repeated support tickets and chat questions:** whenever two or more users ask support a question that self-serve docs should have answered, file a targeted doc issue to surface buried prerequisites or add a symptom-based troubleshooting entry.
+3. **Page-scoped issue links:** provide an “Edit this page” link or an issue template pre-filled with the page URL, prompting readers for the specific sentence, environment and expected outcome.
+
+A concrete feedback-to-edit loop looks like this:
+
+| Signal source | Observed data | Concrete documentation fix | Follow-up check |
+| --- | --- | --- | --- |
+| **Search logs** | 18 zero-result searches for `allowlist` over two weeks (pages only said `ACL`) | Add “IP allowlist (access control list / ACL)” to the heading and opening sentence | Zero-result count drops to zero next cycle |
+| **Support tickets** | 4 tickets asking why connections failed after upgrading to 2.0 | Promote `ssl_mode=REQUIRED` and its fallback config to the top of [release notes](../information-design/release-notes.mdx) | Repeat upgrade tickets fall sharply |
+| **Page issue link** | Reader reports a command flag error on macOS via pre-filled page URL | Document OS prerequisite and verify the revised command in a clean container | Close issue when the fix PR merges |
+
+## Audit pages according to how fast they decay {#prevent-decay}
+
+Nobody can reread hundreds of pages from top to bottom every month. Alongside [automated verification checks](../workflow/review-and-ci.mdx#verification-cases), schedule human audits by how quickly each genre goes out of date:
+
+| Page category | Decay risk | Practical review cadence |
+| --- | --- | --- |
+| **Quickstarts, installation, version & quota limits** | High (broken immediately by package bumps, base image updates or port changes) | Walk through end-to-end before every minor or major release |
+| **Task guides & console walkthroughs** | Medium-high (shifts alongside UI menus and default flags) | Triggered by related feature PRs, plus quarterly spot checks |
+| **Architecture & core concepts** | Low (mechanisms change slowly, though limits may widen) | Revisit assumptions semi-annually or during major architectural shifts |
+
+Recording the last verified product version in Front Matter or a comment (such as `last_verified_version: "2.4"`) makes it easy to filter for pages untouched across multiple releases.
+
+## Retiring deprecated features in two stages {#deprecation-and-sunset}
+
+When an older API or auth mode retires, running `git rm` on its documentation page right away breaks bookmarks, historical support replies and help URLs printed by older client binaries still running in production.
+
+Compare a two-stage retirement against deleting the file abruptly:
+
+<DeprecationLifecycleDemo locale="en" />
+
+Handling feature retirement in two steps avoids dead ends:
+
+1. **Deprecation phase (feature still works, discouraged for new setups)**
+   - Keep the existing URL live and place a clear notice right at the top stating **when it was deprecated, which release removes it, and the exact link to its replacement**;
+   - Move the page into a collapsed Legacy section in the sidebar so new users browsing docs pick the modern path first. Note that **`noindex` removes a page from external search engines completely once recrawled** rather than merely lowering its rank—keep deprecated pages indexable while existing deployments still search for their flags or error codes, and reserve `noindex` for retired pages already superseded by an equivalent guide.
+2. **Removal phase (feature removed from current release)**
+   - If the site publishes versioned snapshots, the old page remains frozen inside `v1.x / v2.x` archives;
+   - When deleting the source file from the active branch, **ship a 301 redirect in the same PR** (see [keeping URLs working](../planning/index.mdx#stable-urls)) pointing old bookmarks directly to the corresponding migration guide section.
+
+### Reusable two-stage retirement snippets {#deprecation-snippet}
+
+**Stage 1 (Deprecation phase — keep URL live and indexable while legacy users still search for it):**
+
+```mdx
+---
+title: "Legacy Token Auth (Deprecated)"
+sidebar_position: 99
+last_verified_version: "2.4"
+---
+
+:::warning Deprecated (scheduled for removal in v3.0)
+`legacy_token` is deprecated as of **v2.4** and will be removed in **v3.0**. Existing deployments continue working; new integrations should follow [Migrate to OAuth 2.0](/en/docs/auth/oauth2-migration/#from-legacy-token).
+:::
+```
+
+**Stage 2 (Removal phase — add 301 rules to `static/_redirects` in the same PR that deletes the file):**
+
+```text
+/docs/auth/legacy-token/    /docs/auth/oauth2-migration/#from-legacy-token    301
+/en/docs/auth/legacy-token/ /en/docs/auth/oauth2-migration/#from-legacy-token 301
+```
+
+## Review checklist {#checklist}
+
+- Do pages expose a low-friction feedback or issue link that captures the exact page URL?
+- Do you periodically check zero-result search terms and recurring support tickets for missing synonyms or troubleshooting gaps?
+- Are installation and quickstart pages tested end-to-end in a clean environment before major releases?
+- Do retiring features go through a visible deprecation notice first, followed by a 301 redirect when the file is finally removed?
+
+Next: if your team is bringing existing manuals over from Word, Confluence or online workspaces, continue to [migrating legacy docs to Git](./migration.mdx).
