@@ -1,0 +1,138 @@
+---
+title: "版本管理与协作：用 Git 维护 Markdown 文档"
+sidebar_label: Git 版本与分支协作
+sidebar_position: 1
+description: "从文档维护视角讨论仓库布局、PR 预览评审、语义换行 Diff、Git 历史与产品多版本快照的区别，以及图片资产体积管理。"
+keywords:
+  - Markdown 版本管理
+  - Git 协作
+  - Docs-as-Code
+  - 语义换行
+  - PR Preview
+  - CODEOWNERS
+  - 多版本文档
+image: /img/flowingdocs.png
+tags:
+  - git-workflow
+  - version-control
+  - docs-as-code
+  - documentation-engineering
+---
+
+import SemanticDiffDemo from '@site/src/components/DocsWorkflow/SemanticDiffDemo';
+import { GitCollabFlow, VersionLayerDiagram } from '@site/src/components/DocsWorkflow/GitWorkflowDiagrams';
+
+用 Git 维护 Markdown 文档时，团队遇到的问题通常不在基础命令上，而在几件和文档特性相关的工程取舍：文档放哪个仓库、怎样让不看代码的人顺利评审、为什么改一个数字会带来大片 Diff、Git 分支和产品多版本有什么区别，以及截图进仓库后怎么控制体积。下面逐项梳理处理方式和适用边界。
+
+## 文档 PR 的基本协作流程 {#pr-loop}
+
+Docs-as-Code 协作中，构建和链接校验适合交给 CI 自动运行，人工审阅则应尽量看渲染后的页面效果：
+
+<GitCollabFlow />
+
+如果产品、客服或测试同事参与审阅，建议尽早配置 PR 预览部署（例如 Netlify、Vercel 或 Cloudflare Pages 的 PR Preview）。直接看临时预览网页，比对着 Markdown 源码 Diff 想象表格和层级更容易发现遗漏。
+
+## 与代码同仓，还是独立文档仓 {#repo-strategy}
+
+两种仓库布局各有适用条件，主要看文档是否随代码同步发布，以及是否需要汇总多个服务的内容：
+
+| 维度 | 与代码同仓（`repo/docs/`） | 独立文档仓（`product-docs/`） |
+| --- | --- | --- |
+| **与代码同步** | 研发改接口或配置时，可在同一个 PR 中同步更新文档 | 需要跨仓库关联 PR，容易出现代码已发版但文档滞后的情况 |
+| **权限与构建噪声** | 写作者需要代码仓权限；文档修改可能触发代码 CI（需配 `paths` 过滤） | 权限边界清晰，更方便开放给外部或非研发协作者 |
+| **多产品聚合** | 多个服务的文档分散在各自仓库，整合为统一门户时需要拉取脚本或 Antora | 适合把多个模块、SDK 和产品说明汇总在同一个站点发布 |
+| **常见场景** | 开源库、单一服务、API/CLI 强绑定代码的团队 | 多产品文档门户、对外帮助中心、专职文档团队维护的项目 |
+
+同仓维护时，需要避免纯文档改动白跑几十分钟的业务测试，但配置方式取决于该测试是不是受保护分支的**必需状态检查（Required status check）**：
+- **非必需检查**：可直接在工作流级配置 `paths-ignore: ['docs/**']` 跳过整条流水线；
+- **受保护分支的必需检查**：如果直接在工作流级用 `paths-ignore` 跳过，纯文档 PR 上该工作流不会运行，状态会一直停在 `Pending`（等待报告结果）而无法合并。此时应让工作流照常触发，在内部用路径过滤（如 `dorny/paths-filter`）只跳过耗时的测试步骤并正常返回通过状态，或使用支持按路径生效的分支规则集（Rulesets）。文档自身的检查配置见[评审与自动化检查](./review-and-ci.mdx)与[构建检查示例](../information-design/index.mdx#ci-gates)。
+
+## 语义换行：让 Git Diff 更容易审阅 {#semantic-line-breaks}
+
+纯文本版本控制按行比对改动。如果一整段四五句话写在同一行，或者编辑器按固定字符宽度自动重排，修改一个数字也会让整段标记为变更。
+
+同一次数值修改在两种换行方式下的 Diff 表现如下：
+
+<SemanticDiffDemo />
+
+### 采用语义换行时的两点注意 {#line-break-caveats}
+
+- **先确认目标渲染器对中文单换行的处理**：CommonMark 会把段内单个换行渲染为空格。英文句末本来需要空格，不受影响；中文在部分渲染器里可能多出一个窄空格。如果目标站点或 PDF 工具未自动消除中文换行空格，可以改用较短的自然段替代段内单换行。
+- **不要在内容 PR 里顺带全文重排**：一次提交中混入大量无关的格式重排，会掩盖实际的事实修改，也会干扰 `git blame` 追溯上下文。需要调整格式时单独提交。
+
+## 让文档改动跟上代码变更 {#review-habits}
+
+仅靠口头提醒很难长期奏效，把轻量检查放进现有 PR 流程更稳妥：
+
+### 1. 用 `CODEOWNERS` 自动通知审阅人 {#codeowners}
+
+在仓库根目录的 `CODEOWNERS` 文件中按路径指定负责人（根目录位置同时被 GitHub 和 GitLab 识别；若放子目录，GitHub 读取 `.github/CODEOWNERS`，而 GitLab 读取 `.gitlab/CODEOWNERS`）：
+
+```text
+# 将 example-org 替换为实际组织名；GitHub 组织团队需写成 @组织/团队（不带斜杠会按个人用户名解析）
+/docs/                          @example-org/docs-team
+
+# 特定模块同时拉取对应研发团队核对技术事实
+/docs/information-design/       @example-org/docs-team @example-org/backend-leads
+/docs/publishing/               @example-org/docs-team @example-org/frontend-leads
+```
+
+注意被指定的个人或团队需要对仓库拥有明确的写入（`write`）权限，平台才会自动发起审阅请求。
+
+### 2. 在 PR 模板中加入文档确认项 {#pr-template}
+
+在 `.github/pull_request_template.md` 中留出两行勾选项，提醒代码作者判断变更是否影响对外说明：
+
+```markdown
+## 文档影响（必填）
+- [ ] 已同步更新对应文档或参数说明
+- [ ] 本次改动不影响对外行为、配置项与排错步骤
+```
+
+### 3. 明确区分技术核对与表达审阅 {#review-split}
+
+发起 PR 时可以在说明里写清希望不同审阅者关注的重点：
+- **研发侧**：核对适用版本、默认值、生效时机、错误码和命令输出是否符合实际实现；
+- **写作者与同行**：检查前置条件是否放在步骤前、术语是否一致、链接和示例是否完整。
+
+## 区分 Git 提交历史与产品多版本文档 {#git-vs-product-versions}
+
+仓库里的 Commit 和分支服务于维护者追溯历史；文档站右上角的 `v1.x / v2.x` 下拉切换，是同时在线发布的多个产品版本快照：
+
+<VersionLayerDiagram />
+
+启用网站多版本前，先评估维护成本：
+
+- **持续更新的 SaaS 或单版本工具**：通常不必维护多套版本目录，在正文里注明“自 v2.3 起支持”更轻量。
+- **客户停留在多个大版本（私有化部署、数据库、基础框架）**：适合通过分支发布（如 Antora、Read the Docs）或版本快照目录（如 [Docusaurus 版本功能](../publishing/index.md#choose-tools)）保留旧版。
+- **明确旧版维护范围**：例如旧版只同步安全提醒和严重错误修正，普通措辞优化只改主干，避免每次小改都要同步多个分支。
+
+## 管理图片与大体积二进制文件 {#binary-assets}
+
+Git 对纯文本压缩率很高，但每次替换几 MB 的 PNG 截图，旧文件仍会留在 `.git` 历史中，长期积累会明显拖慢克隆速度。
+
+常见处理方式：
+1. **优先用文本画图或矢量图**：流程图、时序图和架构图优先使用 Mermaid 或精简 SVG（见[图表与截图格式选择](../markup/visual-assets.mdx)），体积小且可对比变更。
+2. **截图入仓前先压缩**：转为 WebP 或压缩后的 PNG，控制单张在 200 KB 以内，使用有意义的文件名而不是 `image1.png`。
+3. **大体积文档包或演示视频移出普通历史**：使用 [Git LFS](https://git-lfs.com/) 或放到独立对象存储、Release 附件中。
+
+使用 Git LFS 时，可在仓库根目录的 `.gitattributes` 中按扩展名声明：
+
+```text
+*.pdf filter=lfs diff=lfs merge=lfs -text
+*.zip filter=lfs diff=lfs merge=lfs -text
+*.mp4 filter=lfs diff=lfs merge=lfs -text
+```
+
+## 什么时候不必使用 Git {#when-not-git}
+
+Git 适合需要长期维护、随版本演进和自动化检查的文档，但也带来环境配置与合并冲突成本。对于临时会议纪要、早期方案讨论，或绝大多数协作者都不接触代码仓库的内部资料，直接使用在线协作文档或带历史时间轴的私有云网盘（如[自建 Nextcloud 版本溯源实践](/blog/nextcloud-self-hosted-cloud-storage/)）通常更省事。等文档进入对外长期维护阶段，再迁入 Git 也不迟。
+
+## 自查清单 {#checklist}
+
+- 新成员是否清楚修改流程以及在哪里查看 PR 预览页面？
+- 文档检查是否配置了独立的轻量 CI，不会等待无关的代码测试？
+- 团队对换行方式和图片存放路径是否有明确约定，避免无关 Diff 刷屏？
+- 是否分清了 Git 历史留档与网站保留多套产品版本的维护成本？
+
+下一步：继续查看[评审与自动化检查](./review-and-ci.mdx)和[AI 辅助写作与审校](./ai-collaboration.mdx)，或前往发布章节对比[在线静态站点](../publishing/index.md)与[离线 PDF / Word 导出](../publishing/offline-export.mdx)。

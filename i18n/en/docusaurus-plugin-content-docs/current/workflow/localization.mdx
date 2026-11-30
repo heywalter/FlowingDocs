@@ -1,0 +1,100 @@
+---
+title: "Multilingual documentation: routing, translation sync, and link parity"
+sidebar_label: Multilingual docs and sync
+sidebar_position: 4
+description: "Bilingual docs practices from this site: defining a source locale, organizing folders, pinning heading anchors, verifying UI terms and sync checks."
+keywords:
+  - Multilingual Documentation
+  - Docusaurus i18n
+  - Localization Workflow
+  - Heading Anchors
+  - hreflang
+  - Technical Translation
+image: /img/flowingdocs.png
+tags:
+  - localization
+  - git-workflow
+  - docusaurus
+  - documentation-engineering
+---
+
+import LocalizationDriftDemo from '@site/src/components/DocsWorkflow/LocalizationDriftDemo';
+
+Framework locale dropdowns handle URL routing, while day-to-day maintenance issues usually appear during content updates: a limit added to the source page never reaches the translation, translated headings break `#anchor` links across pages, or UI menu labels get back-translated into names that do not exist in the product.
+
+Drawing on how this site maintains Chinese and English side by side, this page covers directory layouts, link parity and practical checks against translation drift.
+
+## Establish one source locale first {#source-of-truth}
+
+Multilingual repositories drift quickly when authors add paragraphs independently in different languages until the two versions describe different behavior.
+
+- **Pick one canonical source of truth:** on this site, Simplified Chinese (`docs/`) is the primary source and English (`i18n/en/`) is localized from it. Behavioral updates, structural changes and new examples land in the source locale first.
+- **Aim for equivalent user action rather than literal symmetry:** sentence structure can adapt naturally to the target language as long as defaults, units, prerequisites, warnings and commands match.
+
+## Two common directory layouts {#directory-layout}
+
+Static site generators usually organize localized files in one of two ways:
+
+| Layout | Example paths | Strengths | Trade-offs |
+| --- | --- | --- | --- |
+| **Separate locale trees** (used by Docusaurus, MkDocs, etc.) | `docs/task.md` and `i18n/en/.../task.md` | Clean per-locale trees, independent locale builds, straightforward integration with Crowdin or Weblate | Source and translated files sit far apart, making it easy to forget the localized file during small edits |
+| **Co-located filename suffixes** (used by Hugo and some custom setups) | `docs/task.zh.md` and `docs/task.en.md` | Source and translation sit side by side and share relative image paths naturally | Folders get crowded once a project supports four or five languages |
+
+With separate locale trees, keep language-neutral assets in a shared `static/` path or let build scripts fall back to the source directory's diagrams so identical images are not duplicated across every locale folder.
+
+## Three mismatches that commonly slip through {#three-mismatches}
+
+Compare three typical localization errors against an aligned pair:
+
+<LocalizationDriftDemo locale="en" />
+
+### 1. Translated headings changing `#anchor` IDs {#anchor-drift}
+
+Without explicit IDs, generators derive anchors from the heading text: `## 参数限制` becomes `#参数限制`, while `## Parameter limits` becomes `#parameter-limits`. Cross-page `#anchor` links and mid-page locale switches then fail to scroll or fail link checks.
+
+Fix this by **adding explicit ASCII heading IDs** on linked sections in every locale (for example, `## 参数限制 {#limits}` and `## Parameter limits {#limits}`).
+
+### 2. Back-translating UI labels instead of checking the product {#ui-term-drift}
+
+Suppose the English product UI says `Preferences → Connections` and the Chinese UI says `首选项 → 连接`. Translating from the Chinese doc without checking the product UI often yields `First Options → Connect`, leaving readers searching for a menu that does not exist.
+
+Whenever prose names menus, buttons, permission roles or status labels, check the target locale's actual UI strings or language pack and record them in a shared glossary.
+
+### 3. Silent drift after small source updates {#silent-drift}
+
+Two-line range updates in the source file are the easiest changes to miss in translations. Two lightweight checks catch most drift:
+
+- **Update both locales in the same PR, or compare Git commit timestamps** between source files and their localized counterparts before release (in CI, set `fetch-depth: 0` so shallow clones do not collapse commit timestamps):
+
+  ```bash
+  git ls-files -z -- 'docs/*.md' 'docs/*.mdx' | while IFS= read -r -d '' src; do
+    rel="${src#docs/}"
+    dst="i18n/en/docusaurus-plugin-content-docs/current/$rel"
+    [ -f "$dst" ] || { echo "MISSING: $dst"; continue; }
+    t_src=$(git log -1 --format=%ct -- "$src")
+    t_dst=$(git log -1 --format=%ct -- "$dst")
+    if [ -n "$t_src" ] && [ -n "$t_dst" ] && [ "$t_src" -gt "$t_dst" ]; then
+      echo "STALE: $dst"
+    fi
+  done
+  ```
+
+- **Validate reciprocal `hreflang` links and heading `#id` parity on built HTML:** this repository's `scripts/test-ai-content.mjs` inspects generated Chinese and English HTML on every build, checking reciprocal `hreflang` links and verifying that every translated doc exposes the exact same `h2/h3/h4` anchor IDs as its source page.
+
+## Writing source docs that localize cleanly {#write-for-localization}
+
+A few authoring habits in the source language reduce rework during translation:
+
+1. **Keep text out of flattened bitmaps:** every Chinese label baked into a PNG means recapturing or editing pixels for other languages. Use Mermaid or editable `.drawio.svg` files (see [visual asset formats](../markup/visual-assets.mdx#editable-svg)) so labels remain text.
+2. **Avoid splitting sentences around inline variables:** word order flips across languages, so fragmented clauses stitched around code tokens translate poorly.
+3. **Give AI translation tools explicit repository rules:** AI handles first-pass prose translation well, yet can accidentally alter Front Matter `slug` values, rewrite code blocks or invent UI terms. Document untouchable fields (`slug`, commands, config keys, explicit `#id` anchors) via [subdirectory `AGENTS.md` files](./ai-collaboration.mdx#directory-scoping) (such as `i18n/en/AGENTS.md`) and focus human review on technical boundaries and UI names.
+
+## Review checklist {#checklist}
+
+- Is one locale clearly designated as the primary source of truth?
+- Do cross-referenced headings share explicit `{#heading-id}` anchors across locales?
+- Were UI menu paths, button names and status strings checked against the actual localized product UI?
+- When source edits add edge cases, warnings or code blocks, are translations updated before release?
+- Do locale-switcher links and reciprocal `hreflang` tags resolve without 404s on newly added pages and categories?
+
+Next: with source collaboration and localization workflows in place, continue to [static site generators](../publishing/index.md) and [offline PDF and Word export](../publishing/offline-export.mdx).

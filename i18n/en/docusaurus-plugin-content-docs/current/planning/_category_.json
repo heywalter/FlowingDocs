@@ -1,0 +1,10 @@
+{
+  "label": "Planning and architecture",
+  "position": 2,
+  "link": {
+    "type": "generated-index",
+    "slug": "/category/planning",
+    "title": "Planning and architecture",
+    "description": "Shape sidebar structure, stable URLs and engineering fact-finding before drafting."
+  }
+}

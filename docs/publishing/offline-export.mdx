@@ -1,0 +1,168 @@
+---
+title: "离线交付：将 Markdown 导出为 PDF 和 Word"
+sidebar_label: PDF 与 Word 导出
+sidebar_position: 2
+description: "对比 Pandoc、Typst/Quarto、HTML+CSS Paged Media 与原生出版工具链，说明自定义 Word/PDF 样式的方法与常见兼容性问题。"
+keywords:
+  - Markdown 转 PDF
+  - Markdown 转 Word
+  - Pandoc
+  - reference-doc
+  - Typst
+  - Quarto
+  - CSS Paged Media
+  - 离线文档交付
+image: /img/flowingdocs.png
+tags:
+  - offline-export
+  - pandoc
+  - tooling-tradeoffs
+  - documentation-engineering
+---
+
+import MultiFormatPreview from '@site/src/components/DocsWorkflow/MultiFormatPreview';
+import ExportPipelineDiagram from '@site/src/components/DocsWorkflow/ExportPipelineDiagram';
+
+在线文档站适合日常检索和持续更新，但在私有化部署、离线内网、项目验收或合规存档场景下，读者仍常需要离线 PDF，有时还要求可继续批注和编辑的 Word（`.docx`）。
+
+直接用浏览器将网页打印成 PDF，常会出现标签页内容丢失、代码块被截断或分页不合理的问题。这一页对比几种主流导出路线，说明自定义样式的作用位置以及写作时需要注意的兼容性问题。
+
+## 同一份源码在不同格式下的转换方式 {#degradation-demo}
+
+网页是连续可交互的页面，PDF 是固定尺寸的分页版面，Word 则按命名样式组织段落。包含提示框、`<Tabs>`、折叠块和表格的同一段源码在三种格式中的转换如下：
+
+<MultiFormatPreview />
+
+## 四条主流离线导出路线对比 {#compare-approaches}
+
+选型时可以先明确两个问题：是否需要交付可编辑的 Word 文件，以及谁来维护后续的版式模板。
+
+| 路线 | 代表工具 | 自定义样式方式 | 适用场景 | 维护工作 |
+| --- | --- | --- | --- | --- |
+| **Pandoc 转换** | [Pandoc](https://pandoc.org/) + Lua Filters | **Word**：`--reference-doc=template.docx`；**PDF**：对接 XeLaTeX / LuaLaTeX 或 Typst | 需要生成可编辑 `.docx`，或用脚本将多篇 Markdown 合并成手册 | 对 Docusaurus 的 `:::note`、`<Tabs>` 等扩展语法，需通过 Lua Filter 或预处理脚本转换 |
+| **现代排版引擎** | [Typst](https://typst.app/)、[Quarto](https://quarto.org/) | Typst 使用轻量模板语法控制版式；Quarto 在 `_quarto.yml` 中配置 HTML / PDF / Word | 需要控制封面、目录、交叉引用和中文排版的 PDF，且希望编译较快 | 需要学习模板语法；源站若含 MDX 交互组件，仍需预先展开 |
+| **HTML + CSS 分页** | [Playwright](https://playwright.dev/)（`page.pdf()`）、[Paged.js](https://pagedjs.org/)、[WeasyPrint](https://weasyprint.org/)、[Prince](https://www.princexml.com/) | 通过 `@page` 和 `@media print` CSS 控制页边距、页眉页脚与分页 | 前端与静态站团队较熟悉，可直接复用网页主题、代码高亮和 Mermaid 图 | 复杂跨页表格和页码交叉引用调优成本较高；不适合生成可编辑 `.docx` |
+| **结构化源格式通道** | [Asciidoctor PDF](https://docs.asciidoctor.org/pdf-converter/latest/)、[DITA-OT](https://www.dita-ot.org/) | Asciidoctor 使用 YAML 主题文件；DITA-OT 使用 XSL-FO 或 CSS Paged Media | 已有 AsciiDoc 或 DITA 文档库，需要多手册组装和条件输出 | 依赖对应上游格式工具链，不适合零散的纯 Markdown 仓库临时套用 |
+
+## 自定义样式放在转换流程的哪一步 {#styling-architecture}
+
+为了保持内容与样式分离，不在正文中手写版式控制，而是将导出流程拆成源内容、语法转换和样式模板三层：
+
+<ExportPipelineDiagram />
+
+三层分开之后，更换封面、调整正文字号或同步修改参数说明时，只需改动对应层，不必逐篇调整源文件。
+
+## 主流自定义样式做法 {#hands-on-methods}
+
+### 1. 用 Pandoc 定制 Word（`.docx`）样式 {#pandoc-word}
+
+Pandoc 导出 Word 时，通过 `--reference-doc` 参数把标题、正文、代码块和表格映射到参考文档中的同名样式：
+
+1. **导出默认参考模板**：
+
+   ```bash
+   pandoc -o custom-reference.docx --print-default-data-file reference.docx
+   ```
+
+2. **在 Word 中修改“样式库”而非逐段手动调格式**：打开 `custom-reference.docx`，调整内置的 `Heading 1～4`、`Body Text`、`Source Code`、`Block Text` 和 `Table` 样式，设置页眉、页脚与页码后保存。
+3. **带目录和模板导出**：
+
+   ```bash
+   pandoc chapter1.md chapter2.md \
+     --from=gfm+fenced_divs \
+     --toc --toc-depth=3 \
+     --number-sections \
+     --reference-doc=custom-reference.docx \
+     -o manual.docx
+   ```
+
+4. **用 Lua Filter 映射自定义提示框**：如果在参考模板中新建了名为 `Callout Box` 的样式，可以通过 Lua Filter 将指定块映射到该样式：
+
+   ```lua
+   -- callout.lua：把 ::: {.warning} 映射到 Word 自定义样式
+   function Div(el)
+     if el.classes:includes("warning") or el.classes:includes("note") then
+       el.attributes["custom-style"] = "Callout Box"
+       return el
+     end
+   end
+   ```
+
+   执行时加上 `--lua-filter=callout.lua`，导出的 `.docx` 即可保留统一的提示框样式，且文字仍可在 Word 中直接编辑。注意：Pandoc 的 `fenced_divs` 原生识别 `::: {.warning}` 或 `::: warning`；如果源码使用了带标题的 Docusaurus 写法（`:::warning 修改前确认`），需要先经预处理转为标准 fenced div 再交给 Pandoc。
+
+### 2. 用 Pandoc + Typst 导出中文 PDF {#pandoc-typst}
+
+相比需要安装较大 TeX Live 环境的 XeLaTeX 路线，Pandoc 搭配 Typst 后端（或内置 Typst 的 Quarto）安装更轻、编译更快，中文配置也相对直接。由于 Pandoc 的默认 Typst 模板通过嵌套映射读取页边距（命令行直接传 `-V margin.x=...` 会生成带点号的平面键名而静默退回默认 `1.25in` 页边距），建议将版面参数放在独立的 `layout.yaml` 中传入：
+
+```yaml
+# layout.yaml
+papersize: a4
+mainfont: "Noto Sans CJK SC"
+fontsize: 10.5pt
+margin:
+  x: 2.2cm
+  y: 2.4cm
+```
+
+```bash
+pandoc manual.md \
+  --pdf-engine=typst \
+  --toc --number-sections \
+  --metadata-file=layout.yaml \
+  -o manual.pdf
+```
+
+需要自定义封面、页眉或水印时，可以编写独立的 `.typ` 模板并通过 `--template=company.typ` 传入。
+
+### 3. 用 HTML + `@page` CSS 导出 PDF {#html-css-pdf}
+
+如果文档已有静态 HTML 输出，或通过脚本将多篇 Markdown 合并渲染为单页 HTML，可以用 CSS Paged Media 规则控制打印版式，再交由 WeasyPrint、Paged.js 或 Playwright 生成 PDF：
+
+```css
+@page {
+  size: A4;
+  margin: 22mm 18mm 22mm 18mm;
+  @top-left { content: "产品操作手册"; font-size: 9pt; color: #64748b; }
+  @bottom-right { content: "第 " counter(page) " 页"; font-size: 9pt; }
+}
+
+@media print {
+  /* 避免代码块、提示框和标题在分页处断开 */
+  pre, blockquote, figure { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+
+  /* 长表格跨页重复表头，长代码行自动折行 */
+  thead { display: table-header-group; }
+  pre code { white-space: pre-wrap; word-break: break-word; }
+}
+```
+
+不同引擎对 `@page` 边注（`@top-left`、`counter(pages)`）的支持程度不同。WeasyPrint 和 Prince 支持较完整；使用 Chromium / Playwright 时，页眉页脚通常需通过 `page.pdf({ headerTemplate, footerTemplate })` 传入。
+
+## 单源多端导出时的五个常见问题 {#common-pitfalls}
+
+1. **交互组件无法在纸面展开**：`<Tabs>`、`<details>` 和自定义 React 组件（见[标签页与折叠说明](../information-design/index.mdx#tabs)）在导出前需要展开为普通顺序结构，关键内容也应保留在普通正文中。
+2. **CI 环境缺少中文字体与授权问题**：精简 Linux 容器通常未预装中文字体，直接生成 PDF 会出现乱码方框。应在构建环境中显式安装可商用开源字体（如思源黑体 Noto Sans CJK / 思源宋体），不要依赖个人电脑上的商业字体。
+3. **代码块溢出与宽表挤压**：A4 纸面无法横向滚动，导出前需开启长代码折行，并检查参数表列宽是否合理（参考[表格写法与合并单元格](../markup/index.mdx?syntax=asciidoc&exercise=table-spans)）。
+4. **旧版 Office / WPS 中的图片兼容**：复杂 SVG（尤其是依赖 CSS 变量的 Mermaid 输出）在较老版本的 Office 或 WPS 中打开 `.docx` 时可能显示异常。面向保守环境交付时，构建阶段将关键 SVG 栅格化为高分辨率 PNG（如 2x / 300 DPI）更稳妥。
+5. **跨文件相对链接失效**：多篇 `.md` 合并成一本手册后，原本指向 `./task.md#example` 的相对路径在单文件 PDF/Word 中无法跳转，需在预处理阶段转为内部书签锚点或线上文档完整地址。
+
+## 封装为可复用的导出工具链 {#custom-toolchain}
+
+导出单篇说明时，直接运行 Pandoc 命令即可；如果团队需要随每次发版稳定生成带封面、版本信息和统一版式的整本 PDF / Word，并且源仓库包含 Docusaurus 或 VitePress 扩展语法，零散脚本会越来越难维护。
+
+更稳妥的做法是将目录排序、扩展语法转换、图表渲染和样式模板套用封装为独立命令行工具或 CI 任务，在发版打 Tag 时与静态站点同步产出离线包。
+
+:::info 后续补充
+后续会将上述“Markdown 标准化转换 + 自定义样式导出 PDF / Word”的实践整理为独立开源工具，并在此处补充仓库链接和配置示例。目前可先用上面的 Pandoc、Typst 或 CSS 方式验证源文档结构。
+:::
+
+## 交付前自查 {#checklist}
+
+- 导出的 PDF / Word 中，原网页标签页和折叠块内的关键信息是否全部保留？
+- 长代码行和宽表格在 A4 版面中是否完整显示，跨页表格是否重复表头？
+- CI 环境是否固定安装了可商用中文字体，避免本地正常而流水线缺字？
+- 是否在目标用户实际使用的 Office 或 WPS 版本中检查过 `.docx` 的图片、目录域和页码？
+- 源码里的相对链接在合并导出后，是否已转为内部书签或线上绝对链接？
+
+下一步：如果接口字段或配置表仍靠人工抄写，可继续查看[代码生成文档：同步接口、命令与配置](./generated-docs.mdx)，或回到[静态站点生成器选型](./index.md)。

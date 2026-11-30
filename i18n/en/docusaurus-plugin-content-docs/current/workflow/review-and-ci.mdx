@@ -1,0 +1,173 @@
+---
+title: "Reviews and automated checks: CI tiers, local review, and verification suites"
+sidebar_label: Reviews and automated checks
+sidebar_position: 2
+description: "Separate CI merge blockers from warnings, protect code during local review with Vale and DocSifter, and maintain a layered doc verification suite."
+keywords:
+  - Documentation Review
+  - Docs CI
+  - DocSifter
+  - Documentation Testing
+  - lychee
+  - Vale
+  - Technical Writing
+image: /img/flowingdocs.png
+tags:
+  - quality-gates
+  - git-workflow
+  - docs-as-code
+  - documentation-engineering
+---
+
+import CiGateSimulator from '@site/src/components/DocsWorkflow/CiGateSimulator';
+import DocTestPyramid from '@site/src/components/DocsWorkflow/DocTestPyramid';
+
+When teams add automated checks to documentation repositories, making every rule block pull-request merges often backfires. A single false-positive phrasing match or transient third-party timeout during an urgent fix is usually enough for contributors to start bypassing or turning off the suite.
+
+Building on the [starter check example](../information-design/index.mdx#ci-gates), this page covers four practical questions: how to tier CI severity, how to run automated prose review without corrupting code, whether documentation teams should maintain their own test cases, and what human reviewers should focus on.
+
+## Separate automated checks by certainty {#severity-tiers}
+
+Whether a rule should block a merge depends on two questions: is every match a definite error, and is it controlled entirely by files inside this repository?
+
+Compare how four common findings on one pull request behave under both policies:
+
+<CiGateSimulator locale="en" />
+
+Grouping checks into three tiers keeps the pipeline fast and credible:
+
+| Tier | What belongs here | Why |
+| --- | --- | --- |
+| **Merge blocker (Error)** | Build failures, broken internal links or `#anchor` targets, missing required Front Matter, malformed config snippets, leaked credentials | Deterministic failures that break pages or create risk for readers |
+| **Report or warning (Warning)** | [Vale](https://vale.sh/) style rules, [DocSifter](https://github.com/heywalter/docsifter) typo and phrasing suggestions, long-sentence notices | Context-dependent; tools surface candidates for human review |
+| **Scheduled job (Cron)** | External URL reachability, third-party download links | Subject to external network and third-party uptime outside the PR author's control |
+
+## Automated prose and terminology review: protect code first {#prose-review}
+
+Proofreading technical docs word by word is slow, yet feeding mixed Markdown and code straight into generic grammar checkers or public cloud APIs creates new problems: generic checkers alter technical terms (changing `principal` to `principle` or `API 网关` to `API 网管`) and corrupt inline code, unreleased architecture docs often cannot leave local networks for compliance reasons, and repeated false positives on internal product names cause teams to ignore reports.
+
+Combining two complementary tools works well in practice:
+
+- **Deterministic terminology and pattern rules (Vale):** runs in milliseconds with zero model dependencies, catching casing (`MySQL` vs `Mysql`), banned terms and phrases that warrant scope checks (such as “takes effect immediately”).
+- **Code-protected local review (DocSifter):** for Chinese and mixed-language technical docs, I built and open-sourced [DocSifter](https://github.com/heywalter/docsifter) (see the [release overview](/en/blog/docsifter-open-source/), [local review system design notes](/en/blog/building-a-local-ai-content-review-system/), and [interactive walkthrough](pathname:///demos/docsifter/index-en.html)). It addresses three engineering constraints:
+  1. **Shield syntax before review:** fenced code blocks, inline code, YAML/JSON snippets, URLs and parameter names are masked before prose reaches the model;
+  2. **Optional three-stage pipeline:** fast rule preview with no model download, offline local small-model correction on CPU/GPU, and an optional larger-model pass to filter false positives;
+  3. **Team-owned false-positive memory:** rejected suggestions on internal terms are persisted locally so the same false alarm never reappears.
+
+In daily collaboration, pair fast local checks on changed files with PR-level semantic review (see [from local checks to Codex Code Review](/en/blog/ai-content-review-with-codex/)). Even so, keep the boundary clear: prose review tools catch typos, term drift and awkward phrasing, not whether a documented product behavior still matches the latest code.
+
+## Split internal link checks from external link scans {#link-checks}
+
+Most static site generators check page routes at build time, yet still miss misspelled `#anchor` fragments across pages unless generated HTML IDs are inspected directly.
+
+Run internal link, anchor and reciprocal `hreflang` verification on built HTML in every PR, and move public URL scans to a scheduled job. For example, [lychee](https://lychee.cli.rs/) can check external URLs weekly without blocking daily merges:
+
+```yaml
+name: Scheduled external link check
+
+on:
+  schedule:
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  external-links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          args: --no-progress --exclude-loopback 'docs/**/*.md' 'docs/**/*.mdx'
+          fail: true
+```
+
+## Should a documentation team maintain its own product test cases? {#verification-cases}
+
+<span id="verify-code-examples"></span>
+
+**Yes, though with a very different scope from engineering and QA test suites.**
+
+Relying solely on application test suites does not prevent documentation rot. When an engineer changes a default from `PREFERRED` to `REQUIRED` or renames a console menu from “Connections” to “Network Access”, QA updates its tests to match the new requirement. Every code test passes, while the published guide quietly instructs users to do the wrong thing.
+
+At the same time, maintaining full browser end-to-end scripts for hundreds of pages is unsustainable; minor UI layout tweaks would keep writers fixing test scripts full time.
+
+A practical middle ground is maintaining a **layered verification suite focused strictly on promises the docs make to readers** (for a deeper case study, see [verified AI documentation workflows](/en/blog/ai-docs-engineering-practice/)):
+
+<DocTestPyramid locale="en" />
+
+### Four layers in practice {#four-layers}
+
+1. **Static syntax parsing across all pages (near-zero upkeep, every PR)**
+   A short script can extract JSON, YAML and TOML blocks from Markdown and parse them in seconds, catching missing commas or broken indentation immediately:
+
+   ```js
+   import { readFile } from 'node:fs/promises'
+
+   const text = await readFile('docs/guide.md', 'utf8')
+   for (const [, body] of text.matchAll(/```json\n([\s\S]*?)```/g)) {
+     JSON.parse(body)
+   }
+   ```
+
+2. **Reusing compiled, unit-tested example files**
+   Store runnable SDK samples and full config files under `examples/` where regular CI compiles and tests them, pulling regions into documentation at build time rather than maintaining hand-copied duplicates.
+3. **Change-routed contract and UI checks (triggered by code diffs)**
+   Maintain lightweight baselines for high-risk parameter defaults, error codes, positive/negative API payloads and referenced UI routes. When a code PR modifies an option parser, API signature or console route, route the diff to targeted verification scripts (for example diffing extracted defaults against reference tables, or capturing staging DOM/screenshots via Playwright to flag changed menu paths).
+4. **End-to-end runs on primary quickstarts (small count, pre-release)**
+   Keep automated container scripts for just the one to three primary onboarding paths (“install and run your first query”), executing the documented commands verbatim before each release.
+   For documentation sites with interactive widgets, pairing this with a lightweight browser layout smoke test (such as this site's `pnpm test:browser` / `scripts/test-browser-layout.mjs`) catches rendering regressions that static builds miss—including mobile horizontal overflow, CSS class collisions inside code blocks, and overlapping layout panels.
+
+### Example: what a database documentation test case checks {#db-test-example}
+
+Continuing the database documentation scenario used across this site, the docs team does not duplicate storage-engine unit tests. Instead, automated cases verify **three specific promises currently published to readers**, triggered on releases or when matching code paths change:
+
+```js
+// tests/docs/mysql-promises.test.mjs (illustrative: asserts current doc promises)
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+
+// 1. Quickstart verification command works in a clean test container
+const ver = execFileSync('mysqld', ['--version'], { encoding: 'utf8' })
+assert.match(ver, /mysqld\s+Ver\s+8\./, 'Quickstart 8.x binary check failed')
+
+// 2. Reference defaults & bounds (uses the fictional option from the reference guide; real MySQL checks @@GLOBAL.max_execution_time)
+const defaultTimeout = queryScalar("SELECT @@GLOBAL.query_timeout")
+assert.equal(Number(defaultTimeout), 30, 'query_timeout default drifted from docs/reference.md')
+assert.throws(
+  () => execSql("SET SESSION query_timeout = -1"),
+  /must be >= 0|out of range/i,
+  'Reference doc claim “negative values are rejected” no longer holds',
+)
+
+// 3. Troubleshooting error string still matches current client output
+const errOutput = runAndCaptureStderr('mysql', ['-h', '127.0.0.1', '-P', '3399'])
+assert.match(errOutput, /ERROR 2003 \(HY000\)/, 'Troubleshooting error string changed in client')
+```
+
+The value of keeping this suite separate from product QA is deliberate: when engineers bump a default from `30` to `60` or reword a client error, feature QA tests update alongside the feature and stay green, while the documentation suite fails immediately and points to the exact page that needs updating.
+
+## Focus human review on three things tools miss {#human-review}
+
+Once automated checks handle links, malformed snippets, typos and baseline diffs, human reviewers can focus on judgment:
+
+1. **Edge cases and failure states (engineers and QA)**
+   - Rollback limits, partial-failure behavior and impact on active sessions are stated accurately;
+   - Sample configurations are safe for production (avoiding insecure test shortcuts such as disabling authentication without explicit warnings).
+2. **Reader flow and task clarity (writers and peers)**
+   - Prerequisites and risk warnings appear before commands rather than at the bottom;
+   - Readers unfamiliar with internals can tell where to run commands and how to confirm success (see the [author review checklist](../information-design/index.mdx#scorecard)).
+3. **Security and external commitments**
+   - Screenshots, logs and headers contain no real tokens, customer domains or internal addresses;
+   - Performance and availability statements include test conditions rather than reading as unconditional guarantees.
+
+## Review checklist {#checklist}
+
+- Do merge-blocking CI rules cover only deterministic, repository-owned errors?
+- Does automated prose review protect code blocks and persist team-rejected false positives?
+- Are internal anchor checks separated from scheduled external URL scans?
+- Does the team maintain a layered verification suite for quickstarts and high-risk parameters/UI paths instead of relying on memory alone?
+
+Next: continue to [AI-assisted authoring and review](./ai-collaboration.mdx) for repository `AGENTS.md` rules and human/AI boundaries, or see [code-generated documentation](../publishing/generated-docs.mdx) to automate parameter and endpoint tables.

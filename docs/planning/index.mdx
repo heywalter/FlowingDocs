@@ -1,0 +1,114 @@
+---
+title: "目录与 URL 规划：多篇文档的组织方式"
+sidebar_label: 整站目录与 URL 规划
+sidebar_position: 1
+description: "对比照搬功能菜单或内部模块与按读者任务组织目录的差异，说明拆页合页判断方法、永久 URL（slug）与 301 重定向。"
+keywords:
+  - 信息架构
+  - 文档目录设计
+  - Diataxis
+  - Docusaurus slug
+  - 301 重定向
+  - 技术写作
+image: /img/flowingdocs.png
+tags:
+  - information-architecture
+  - documentation-engineering
+  - user-experience
+  - docs-as-code
+---
+
+import SidebarStructureExplorer, { UrlLifecycleDiagram } from '@site/src/components/DocsWorkflow/SidebarStructureExplorer';
+
+文档只有三五篇时，目录怎么摆都容易找到；涨到三四十篇以后，照搬产品菜单、内部研发模块或发版时间堆出来的侧边栏，会让读者很难找到要看的那一页。
+
+把多篇文档理顺，绕不开四个结构问题：侧边栏按什么维度分层、什么时候拆页或合页、接手杂乱的存量 Word 或内网资料时如何先理出骨架，以及调整目录时怎样保持已有链接有效。
+
+## 按读者要解决的问题组织目录 {#reader-first-tree}
+
+很多文档站一开始会顺手照搬产品的功能菜单、内部研发模块或发版季度来建目录。等文档多起来，问题很快就会暴露：外部读者既不了解内部模块拆分，也往往不知道一个报错或配置项归属哪个控制台菜单，更不会记得某个参数是在哪一季加进去的。
+
+两种目录组织方式对常见读者问题的影响如下：
+
+<SidebarStructureExplorer />
+
+### 一套常见的产品文档目录结构 {#starter-skeleton}
+
+顶层目录可以按读者的使用阶段排列，下层再按文档类型归类，不必把信息架构理论里的术语直接照搬到侧边栏：
+
+1. **快速开始（Getting Started）**：用最短步骤跑通一次最小可用流程，不在这里展开全部可选参数。
+2. **使用指南（Guides）**：围绕具体目标组织的[操作步骤](../information-design/task.md)，例如备份恢复、权限配置和证书轮换。
+3. **概念与架构（Concepts）**：解释组件关系、设计取舍和适用条件的[概念说明](../information-design/concept.md)。
+4. **配置与接口参考（Reference）**：方便随时查阅的[参数字典](../information-design/reference.md)、CLI 命令表和 API 说明。新版本增加的参数直接并入对应词条并注明适用版本，不单独建按时间命名的“新功能”目录。
+5. **故障排查与发版记录（Troubleshooting & Release Notes）**：按报错现象查找的[排错说明](../information-design/troubleshooting.mdx)，以及面向升级决策的[发版与迁移说明](../information-design/release-notes.mdx)。
+
+侧边栏层级尽量控制在 2～3 层。如果点开四层目录才能看到正文，通常说明拆得过细，或者把适合放在页内二级标题的内容拆成了独立文件。例如 [Cloudflare Docs](https://developers.cloudflare.com/) 在众多产品下都统一沿用 `Get started → Concepts → How to → Reference → Troubleshooting` 这一套骨架，读者跨产品切换几乎没有学习成本；[Diátaxis](https://diataxis.fr) 的四类划分适合作为作者体检内容是否混杂的标尺，而不必把学术名词原样照搬成菜单项。
+
+## 拆页还是合页 {#split-or-merge}
+
+拆页与合页少按字数一刀切，主要看读者的进入方式和页面之间的引用关系：
+
+| 判断维度 | 适合合在一页 | 适合拆成独立页面 |
+| --- | --- | --- |
+| **执行时机** | 需要连续按顺序完成的步骤（例如生成密钥 → 配置证书 → 验证握手） | 在不同阶段、由不同角色执行（例如集群初次部署与后续主从切换） |
+| **引用方式** | 只对当前步骤有用的背景说明 | 会被多篇操作指南、报错提示或界面帮助链接反复单独引用（例如核心参数参考表） |
+| **搜索匹配** | 拆开后每页只有三五行，读者需要连续跳转几次才能看完 | 单页混杂入门步骤、底层原理和数十个参数，搜索命中后难以快速定位 |
+
+操作步骤偏长时，可以先将大段原理说明移到概念页并加链接，再在页内按准备、执行、验证分段，通常比硬拆成多篇短文更好读。
+
+## 面对存量 Word 与杂乱内网资料，怎么先理出骨架 {#untangle-legacy}
+
+多数团队并不是从空白目录起步，而是先接手了一批百页 Word 手册、散落各处的飞书/Confluence 页面和历史 FAQ。如果直接照着旧文档的章节目录原样搬进新站点，只会把旧的结构混乱延续下去。动手转换格式前，先用三步把杂乱资料理出骨架：
+
+1. **先画读者高频任务清单，不照抄旧 Word 的章节号**：把旧文档里按部门或历史发版堆出来的目录先放一边，从高频工单、新人上手路径和常用接口倒推出读者最常做的 5～10 件事，作为目标站点的顶层骨架。
+2. **做内容映射、去重与剥离**：把现有 Word 章节和 Wiki 页面逐条对号入座到这份清单中，通常立刻会筛出三类问题——同一参数在多处文档有冲突描述（收敛为单一参考页）、会议纪要与方案评审记录混在产品说明里（直接剥离不进站）、关键限制散落在研发群聊或代码注释里（记为待补缺口，按[资料调研与事实核实](./research.mdx)逐条确认）。
+3. **先拆巨无霸、合碎片，再进工具转换**：把动辄上百页、把背景、安装、几百个参数和排错塞在一起的 Word 手册，按[信息表达体裁](../information-design/index.mdx)拆成各自独立的指南、参考和排错页；把散落的几句话零碎词条合并进同一主题。目标目录树理清之后，再按[存量文档迁移](../operations/migration.mdx)执行 Pandoc 提取、图片本地化与旧入口只读冻结。
+
+## 调整目录时保持 URL 稳定 {#stable-urls}
+
+静态站点生成器默认按文件路径生成网页地址。文档增多后，调整目录和重命名文件很常见；如果不处理旧路径，外部书签、工单回复和产品界面里的帮助链接都会失效：
+
+<UrlLifecycleDiagram />
+
+### 两种常用做法 {#preserve-links}
+
+1. **核心页面显式声明英文 `slug`**
+   在关键页面的 Front Matter 中固定 `slug`，后续移动文件或调整中文标题时，对外 URL 仍保持不变；也能避免中文文件名在分享时转义成很长的百分号编码（`%E5%AE%89%E8%A3%85`）：
+
+   ```yaml
+   ---
+   title: "连接超时与重试参数参考"
+   slug: /reference/connection-timeout
+   ---
+   ```
+
+2. **确需更改或合并路径时，同步补充重定向**
+   - **托管平台层（返回 HTTP 301）**：在 Netlify（`static/_redirects`）、Cloudflare Pages 或 Nginx 中配置旧地址到新地址的 301 跳转，兼顾外部书签和搜索引擎收录：
+
+     ```text
+     /docs/old-install/    /docs/getting-started/setup/    301
+     /en/docs/old-install/ /en/docs/getting-started/setup/ 301
+     ```
+
+   - **客户端重定向插件**：使用 GitHub Pages 等无法配置服务端跳转的托管平台时，可配合 [`@docusaurus/plugin-client-redirects`](https://docusaurus.io/docs/api/plugins/@docusaurus/plugin-client-redirects) 生成静态跳转页：
+
+     ```ts
+     // docusaurus.config.ts
+     plugins: [
+       ['@docusaurus/plugin-client-redirects', {
+         redirects: [
+           { from: '/docs/old-install', to: '/docs/getting-started/setup' },
+         ],
+       }],
+     ]
+     ```
+
+## 自查清单 {#checklist}
+
+- 不了解内部模块划分的读者，能否很快判断自己要找的内容在哪个一级目录？
+- 新增功能的说明是并入了长期目录，还是放在临时的版本文件夹里？
+- 侧边栏是否控制在 3 层以内，没有只剩几句话的空壳页面？
+- 接手存量 Word 或内网 Wiki 时，是否已先按读者任务去重、剥离过程资料，而不是照搬旧目录结构？
+- 移动或重命名已发布文档时，是否保留了原 `slug` 或补上了中英文重定向？
+
+下一步：目录确定后，可以查看[资料调研与事实核实](./research.mdx)，或进入[信息表达总览](../information-design/index.mdx)整理单篇内容。

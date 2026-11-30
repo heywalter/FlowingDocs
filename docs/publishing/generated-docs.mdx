@@ -1,0 +1,97 @@
+---
+title: "代码生成文档：同步接口、命令与配置说明"
+sidebar_label: 代码生成文档
+sidebar_position: 3
+description: "区分适合从规约或源码自动生成的字段表与必须人工编写的场景说明，对比契约先行与代码先行，避免手写修改被重生成覆盖。"
+keywords:
+  - API 文档自动生成
+  - OpenAPI
+  - JSON Schema
+  - CLI 文档生成
+  - 单一数据源
+  - 文档工程
+image: /img/flowingdocs.png
+tags:
+  - api-docs
+  - parameter-contracts
+  - tooling-tradeoffs
+  - documentation-engineering
+---
+
+import CodeSyncExplorer from '@site/src/components/DocsWorkflow/CodeSyncExplorer';
+
+手工把几十个 HTTP 接口字段、CLI 子命令或配置项抄进 Markdown 表格，过不了几个版本就会出现默认值不一致、废弃参数没删的问题。反过来，只把代码注释或 OpenAPI 文件原样导成网页，读者依然不知道“先调哪个接口、超时后能不能安全重试”。重点在于划清自动生成与人工编写的边界，并防止重新生成把人工补充说明冲掉。
+
+## 自动生成能解决什么，不能替代什么 {#auto-vs-human}
+
+下面以创建备份接口为例，对比“仅导出字段表”与“生成字段表 + 人工场景说明”：
+
+<CodeSyncExplorer />
+
+划分边界时，可以按信息是否已经在代码或规约中结构化定义来判断：
+
+| 内容类型 | 适合自动生成 | 仍需人工编写或补充 |
+| --- | --- | --- |
+| **HTTP / RPC 接口** | 请求路径、参数类型、必填项、枚举值、返回结构（来自 OpenAPI / Protobuf） | 鉴权获取流程、多个接口的调用顺序、幂等与并发限制、典型错误排查 |
+| **配置文件与参数** | 字段名、类型、默认值、最小最大值（来自 JSON Schema / 代码结构体标签） | 修改对运行中会话的影响、不同负载下的调优取舍（见[参数参考要求](../information-design/reference.md#zero-ambiguity)） |
+| **命令行工具（CLI）** | 子命令列表、标志名、缩写和默认值（来自 Cobra / Clap 等命令树） | 常见组合命令示例、管道配合方式、危险标志的执行前提 |
+
+## 契约先行与代码先行的取舍 {#spec-vs-code-first}
+
+自动生成参考文档主要有两条路径，取决于团队平时在哪里维护接口定义：
+
+### 1. 契约先行（Spec-first） {#spec-first}
+
+先编写和维护独立的 `openapi.yaml`、`schema.json` 或 `.proto` 文件，服务端代码、客户端 SDK 和接口文档都从同一份规约文件生成。
+
+- **优点**：前后端、测试和写作者可以围绕同一份纯文本规约并行工作；描述文字（`description`）在规约里集中维护，Diff 清晰。
+- **代价**：团队必须把规约检查放进研发门禁，防止有人绕过规约直接改服务端实现。
+
+### 2. 代码先行（Code-first） {#code-first}
+
+在业务代码的类型定义、注解或结构体标签里写好元数据，构建时导出 OpenAPI / JSON Schema 或直接生成 Markdown（如 TypeDoc、Sphinx、Swagger 注解、`cobra/doc`）。
+
+- **优点**：单一语言项目起步快，改字段类型时在同一个文件里就能顺手改注释，不易出现规约与实现两张皮。
+- **代价**：源码注释里不适合塞太长的多段示例和跨接口说明；如果缺少校验，研发有时只改了逻辑而忘了更新上方注释。
+
+## 把“生成区”和“手写区”分开存放 {#avoid-overwrite}
+
+混用自动生成和人工说明时，最常见的事故是有人直接打开生成的 `.md` 文件补了两段注意事项，下一次跑生成脚本时被整篇覆盖。可以通过三种方式隔离：
+
+1. **生成文件单独放目录，并在文件头加只读声明**
+   例如将脚本生成的 CLI 或配置表统一输出到 `docs/reference/generated/`，文件顶部自动写入注释提醒不要直接手改。
+2. **用独立文件或组合方式挂载人工说明**
+   任务型指南（如“如何配置自动备份与恢复”）放在手写的 `docs/guides/` 中，需要查完整字段时链接到生成页；或者在手写 `.mdx` 页面中引入生成的参数表片段。
+3. **在 CI 中同时校验已跟踪修改与新增生成页**
+   单用 `git diff --exit-code` 只能发现已跟踪文件的变动；当新增一个接口或子命令、生成器首次在目录里写出新 `.md` 文件时，未跟踪文件不会让 `git diff` 报错。稳妥做法是在重跑生成脚本后检查 `git status --porcelain --untracked-files=all`：
+
+   ```bash
+   set -euo pipefail
+   # 替换为项目自身的文档生成脚本
+   node scripts/generate-config-docs.mjs
+   if [ -n "$(git status --porcelain --untracked-files=all docs/reference/generated/)" ]; then
+     git status --short docs/reference/generated/
+     git diff docs/reference/generated/
+     exit 1
+   fi
+   ```
+
+   无论是改了默认值忘了更新表格，还是新增接口忘了把新生成的页面纳入版本控制，CI 都会直接拦截并打印差异。
+
+## 选择展示方式时兼顾静态站与离线导出 {#rendering-choices}
+
+将规约渲染到文档站时，常见工具有两类形态：
+
+- **交互式 API 面板**（如 [Scalar](https://scalar.com/)、[Redoc](https://redocly.com/redoc) 或 Docusaurus OpenAPI 插件）：网页体验好，支持折叠嵌套对象和在线拼装请求示例；但这类重度客户端组件很难直接转成干净的 [离线 PDF 或 Word](./offline-export.mdx)。
+- **脚本转标准 Markdown 表格**：用几十行脚本读取 JSON Schema 或 OpenAPI，输出普通 GFM 表格与代码块。虽然少了在线调试框，但构建快、站内搜索友好，也能直接用于离线导出和纯文本检索。
+
+如果客户同时需要在线调试和离线接口说明书，可以保留同一份 `openapi.yaml`，线上用交互插件渲染，发版时另跑脚本从该规约直接生成离线文档。
+
+## 自查清单 {#checklist}
+
+- 接口字段、CLI 标志和配置默认值是否有明确的唯一数据源，避免多处手抄？
+- 自动生成的文件与人工编写的场景指南是否隔离存放，重跑脚本不会覆盖手写内容？
+- CI 是否检查了代码/规约改动后参考文档已同步重生成？
+- 生成出来的参数表之外，是否补齐了调用前提、异步状态、并发限制和常见报错说明？
+
+下一步：接口和参数文档上线后，继续查看[搜索、SEO 与面向 AI 的交付](./search-and-ai.mdx)了解站内检索与 `llms.txt` 导出，或回到[评审与自动化检查](../workflow/review-and-ci.mdx)。

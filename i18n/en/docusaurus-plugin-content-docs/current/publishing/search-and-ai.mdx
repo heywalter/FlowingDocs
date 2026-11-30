@@ -1,0 +1,82 @@
+---
+title: "Search, SEO, and AI-readable delivery: serving readers and tools"
+sidebar_label: Search, SEO, and AI delivery
+sidebar_position: 4
+description: "Compare hosted and local static search, manage multi-version SEO indexing, and structure sections and llms.txt exports for clean search and retrieval."
+keywords:
+  - Documentation Search
+  - Algolia DocSearch
+  - Pagefind
+  - llms.txt
+  - Documentation SEO
+  - RAG Chunking
+image: /img/flowingdocs.png
+tags:
+  - search-seo
+  - ai-collaboration
+  - static-sites
+  - documentation-engineering
+---
+
+import ChunkReadabilityDemo from '@site/src/components/DocsWorkflow/ChunkReadabilityDemo';
+
+Most readers do not start on the documentation home page and read sequentially. They arrive with a parameter name or error code from a web search, the site search bar, or an AI coding assistant, landing directly in the middle of a page.
+
+Drawing on this site's setup, this page covers three practical topics: choosing between hosted and local search, keeping old versions from crowding out current pages in search engines, and structuring prose and plain-text exports so retrieved sections stand on their own.
+
+## Site search: hosted crawlers versus build-time local indexes {#site-search}
+
+Because static sites have no application database, site search typically follows one of two architectures:
+
+| Approach | Representative tools | Best fit | Trade-offs |
+| --- | --- | --- | --- |
+| **Hosted crawler search** | [Algolia DocSearch](https://docsearch.algolia.com/) (used on this site; see [setup guide](/en/blog/building-a-docusaurus-blog/)) | Public open-source or product sites wanting heading-level ranking, typo tolerance and analytics on zero-result queries | Requires public internet access to Algolia APIs; unavailable in air-gapped networks and dependent on crawl schedules |
+| **Build-time local index** | [Pagefind](https://pagefind.app/), Orama, framework local-search plugins | Private intranet sites, offline bundles, or projects avoiding third-party network requests | Adds index chunks to the build output; test index size and CJK tokenization on large multi-version sites |
+
+In both setups, search ranking relies heavily on **heading hierarchy (`h1`–`h3`) and opening sentences**. Putting literal option names, commands or error codes into section headings improves findability more reliably than tuning ranking weights afterward.
+
+## Technical SEO and multi-version indexing {#seo-and-versions}
+
+Documentation SEO is mostly about helping search engines index the current version and the right locale without duplicate URLs:
+
+1. **Keep trailing-slash URLs consistent:** static hosts differ in how they redirect `/docs/task` versus `/docs/task/`. Set `trailingSlash` explicitly in your site config (set to `true` here) so `canonical` tags, `sitemap.xml` and live URLs match.
+2. **Verify reciprocal `hreflang` tags:** localized pages should link to each other symmetrically. If a page exists only in the default locale, omit broken `hreflang` links rather than pointing to a 404.
+3. **Keep archived versions from outranking the latest release:** older `v1.x` pages often accumulate more historical backlinks than newly published `v2.x` pages, sending search visitors to outdated instructions. Choose based on whether users still search externally for the older release:
+   - **End-of-life archives kept only for in-site lookup:** add `<meta name="robots" content="noindex">` to remove those pages from external search indexes while keeping them reachable from the version dropdown;
+   - **Supported older versions still searched externally:** point `rel="canonical"` to the latest-stable URL **only when the two pages remain duplicate or near-identical**; if a major release changed parameters or behavior substantially, keep a self-referential `canonical` on the older page and place a prominent top banner linking to the latest version so version-specific searches still work.
+
+## Plain-text exports for AI and retrieval tools (`llms.txt`) {#llms-txt}
+
+Developers increasingly pass documentation pages to IDE assistants, MCP servers or internal retrieval pipelines. Scraping rendered HTML pulls in navigation chrome, scripts and interactive wrappers alongside the prose.
+
+A lightweight addition is generating clean Markdown copies during `prebuild` together with a [`/llms.txt`](https://llmstxt.org/) index. On this site, the export script performs four steps:
+
+1. **Strip UI imports while preserving literal code:** remove top-level `import` lines and decorative JSX wrappers, expand `<TabItem label="JSON">` into readable labels, and **keep every fenced and inline code example intact**;
+2. **Resolve relative links to full URLs:** rewrite `./task.md#example` into `https://flowingdocs.com/...` so exported files remain navigable outside the repo tree;
+3. **Include source provenance:** prepend `Source: https://...` at the top of each exported file so tools and readers can trace claims back to the canonical page;
+4. **Prune deleted or renamed exports automatically:** remove obsolete `.md` copies during each build so retired drafts do not linger at public paths.
+
+Treat `llms.txt` as an optional convenience format for tools rather than a search-ranking signal or a substitute for clear HTML pages.
+
+## Writing sections that survive chunking {#chunk-friendly-writing}
+
+Both site-search dropdown previews and retrieval-augmented generation (RAG) pipelines slice pages into individual sections. When a section relies on pronouns like “After changing the setting above, it does not affect them”, the isolated snippet loses its meaning.
+
+Compare how an isolated section reads when pulled out of context under both styles:
+
+<ChunkReadabilityDemo locale="en" />
+
+Three small habits make sections work both on the full page and in isolated search snippets:
+
+- **Name the subject in the heading:** prefer `### query_timeout scope and special values` over generic `### Notes` or `### Caveats` headings repeated across fifty files;
+- **Keep units and scope next to the claim:** state units, version bounds and restart requirements beside the option (matching the [self-contained reference rule](../information-design/reference.md#definition));
+- **State negative limits explicitly:** retrieval models often treat silence as support. Writing “Negative values are rejected” or “Direct upgrades from 1.6 to 2.0 are not supported” prevents optimistic misreadings. For an example of indexing private work documents into a self-hosted RAG store, see [Nextcloud self-hosted storage and local RAG notes](/en/blog/nextcloud-self-hosted-cloud-storage/).
+
+## Review checklist {#checklist}
+
+- Does your search setup match your deployment environment (hosted crawler vs offline-capable local index)?
+- Do `canonical` tags, `sitemap.xml` entries and reciprocal `hreflang` links resolve cleanly without 404s?
+- When hosting multiple product versions, are older snapshots prevented from outranking the current release in web search?
+- If an important section is read in isolation, are the subject name, units and negative limits still clear?
+
+Next: for private intranets, customer-gated portals or air-gapped bundles, continue to [hosting, private deployment, and access control](./access-and-hosting.mdx), or explore post-launch upkeep under [maintenance and evolution](/en/docs/category/operations/).

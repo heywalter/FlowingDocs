@@ -1,0 +1,112 @@
+---
+title: "Migrating legacy docs: moving from Word, wikis, or online docs to Git"
+sidebar_label: Legacy doc migration
+sidebar_position: 2
+description: "Triage legacy manuals before converting formats, clean Markdown and local images, split wide tables and freeze old wikis to prevent dual edits."
+keywords:
+  - Documentation Migration
+  - Word to Markdown
+  - Confluence Migration
+  - Wiki to Git
+  - Docs-as-Code Adoption
+  - Technical Writing
+image: /img/flowingdocs.png
+tags:
+  - content-maintenance
+  - docs-as-code
+  - pandoc
+  - documentation-engineering
+---
+
+import MigrationTriageDemo from '@site/src/components/DocsWorkflow/MigrationTriageDemo';
+
+Most teams adopting Docs-as-Code do not start from an empty folder; they already have dozens of Word manuals or hundreds of Confluence, Notion or Feishu pages. Converting every legacy page into Markdown in one giant batch script rarely works well: authors spend weeks fixing broken markup only to relocate years of outdated notes into a new repository.
+
+This page covers how to triage an existing inventory first, migrate incrementally in four steps, and handle the three messiest conversion details.
+
+## Triage the inventory before converting formats {#inventory-triage}
+
+Before running a converter, list your existing documents and sort them into four buckets based on whether they follow product releases, who reads them, and who updates them.
+
+Four common legacy document types map to different destinations:
+
+<MigrationTriageDemo locale="en" />
+
+In general, **customer-facing guides, deployment and operations manuals, API/configuration references and durable engineering runbooks** justify moving into Git. Ephemeral sprint notes, early brainstorms and project trackers belong in your existing collaborative workspace.
+
+## Migrate one module end-to-end in four stages {#four-step-path}
+
+Rather than holding launch until hundreds of pages are converted, pilot one well-bounded module alongside an upcoming release:
+
+1. **Set up the target skeleton and path rules first**
+   Stand up the build, PR preview and top-level navigation (see [site structure and URLs](../planning/index.mdx)), and agree on relative asset folders and explicit heading IDs before multiple people start converting files.
+2. **Extract draft Markdown and localize embedded media**
+   - For `.docx` manuals, Pandoc extracts prose and unpacks embedded images into a local folder in one pass:
+
+     ```bash
+     pandoc legacy-manual.docx \
+       --from=docx \
+       --to=gfm \
+       --wrap=none \
+       --extract-media=./assets \
+       -o draft.md
+     ```
+
+   - Exports from Confluence, Notion or Feishu often reference temporary signed CDN URLs that expire with HTTP 403 errors days later. Download referenced images into repository relative paths before merging.
+3. **Clean conversion artifacts and split by topic genre**
+   Raw converter output needs an editorial pass: strip leftover `<span style="...">` tags, escaped punctuation and empty table headers, then split monolithic hundred-page Word chapters into focused [concept, task, reference and troubleshooting pages](../information-design/index.mdx).
+4. **Freeze the old source per module to prevent dual edits**
+   Locking old pages keeps one source of truth during cutover: **once a module goes live on the new site, set the old wiki page to read-only and link to the new URL at the top.** If some contributors keep editing Word or Confluence while others edit Git, the two copies quickly diverge.
+
+## Three conversion details that take the most cleanup {#cleanup-details}
+
+Format converters handle mechanical syntax, while three legacy authoring habits account for most manual cleanup:
+
+| Legacy pattern | Raw conversion output | Recommended cleanup |
+| --- | --- | --- |
+| **Row-spanned tables packed with CLI steps and nested lists** | Lost cell spans or brittle HTML `<table>` blocks | Move multi-step procedures into regular numbered sections (see [tables and merged cells](../markup/index.mdx?syntax=asciidoc&exercise=table-spans)); keep clean HTML tables only where spans are required |
+| **Hardcoded numbers inside heading text (`3.2.1 Timeouts`)** | Duplicate numbering in TOCs (`3.2.1 3.2.1`) and manual renumbering on inserts | Strip manual numbers from Markdown headings; let Pandoc `--number-sections` generate section numbers during PDF/Word export |
+| **Pasted cloud image URLs and inline `<span style>` tags** | Signed image URLs expire with HTTP 403 days later; hardcoded colors clash with dark mode | Download images into relative repository paths via script and strip leftover inline style attributes |
+
+### Example: raw Pandoc output vs cleaned Markdown {#cleanup-example}
+
+Raw `.docx` exports typically leave behind manual section numbers, inline colors, fixed inch dimensions and expiring CDN URLs that need one cleanup pass before merging:
+
+```markdown
+<!-- Raw converter output (do not merge as-is) -->
+## 3.2.1 Connection timeouts
+
+<span style="color:#cc0000">Note:</span> Changing query\_timeout takes effect **immediately**.
+
+![](https://cdn.example.invalid/tmp-signed/img01.png?expires=1730000000){width="6.1in" height="2.4in"}
+```
+
+```markdown
+<!-- Cleaned, maintainable source -->
+## Connection timeouts {#timeout-limits}
+
+:::warning
+Updating `query_timeout` affects only queries started later in the current session; active queries continue running.
+:::
+
+![Diagram showing query_timeout scope](./assets/timeout-flow.svg)
+```
+
+When switching a module over from a legacy wiki, ship a host-level redirect map (for example Netlify `static/_redirects`) in the same PR so historical bookmarks and ticket links do not 404:
+
+```text
+/wiki/display/OPS/MySQL+Install    /en/docs/getting-started/install/    301
+/wiki/pages/viewpage.action        /en/docs/operations/                 301
+```
+
+Alongside cleaning markup, enable “Edit this page” links and PR preview URLs (see [browser editing setups](../markup/editors.mdx#browser-path)) and walk product and support teammates through a short browser edit so updates do not bottleneck on one maintainer.
+
+## Migration checklist {#checklist}
+
+- Did you filter out ephemeral meeting notes and retired legacy manuals before starting conversion?
+- Have all expiring third-party image URLs been downloaded into relative repository paths?
+- Were inline HTML styles, hardcoded heading numbers and mangled code blocks cleaned up?
+- Are migrated wiki or doc pages locked to read-only with a clear link to the new site?
+- Have non-engineering contributors practiced making a small browser edit and checking the PR preview?
+
+Next: with the full lifecycle in place, return to the [documentation overview](../index.md) to jump to any stage by problem, or add automated checks incrementally via [reviews and automated checks](../workflow/review-and-ci.mdx).

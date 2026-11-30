@@ -1,8 +1,10 @@
 {
-  "label": "Static site generators",
-  "position": 4,
+  "label": "Publishing and delivery",
+  "position": 6,
   "link": {
-    "type": "doc",
-    "id": "publishing/index"
+    "type": "generated-index",
+    "slug": "/category/publishing",
+    "title": "Publishing and delivery",
+    "description": "Deliver one documentation source across static sites, offline PDF/Word, generated APIs/configs, search/AI exports and gated hosting."
   }
 }

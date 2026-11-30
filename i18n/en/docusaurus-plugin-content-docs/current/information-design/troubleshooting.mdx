@@ -1,0 +1,104 @@
+---
+title: "Troubleshooting: organize diagnosis and fixes by symptoms"
+sidebar_label: Troubleshooting Topics
+sidebar_position: 5
+description: "Index entries by exact error text, separate read-only diagnosis from disruptive fixes, and include recovery verification."
+keywords:
+  - Troubleshooting Documentation
+  - Runbooks
+  - Error Reference
+  - Incident Triage
+  - Technical Writing
+image: /img/flowingdocs.png
+tags:
+  - troubleshooting
+  - information-design
+  - sop-standards
+  - user-experience
+---
+
+import TroubleshootingEntryCompare from '@site/src/components/DocsWorkflow/TroubleshootingEntryCompare';
+
+Readers opening a troubleshooting page usually start with an error message or alert rather than a known root cause. Grouping entries under internal modules such as “Gateway” or “Storage Engine” makes it harder to locate the right page before diagnosing the fault.
+
+This page covers how to structure troubleshooting entries around observable symptoms, read-only diagnosis and explicit risk notes.
+
+## Anchor entries on literal error text {#symptom-entry}
+
+Compare a module-based summary with a symptom-based entry and read-only checks:
+
+<TroubleshootingEntryCompare locale="en" />
+
+Two details make troubleshooting entries easier to find:
+
+1. **Keep exact error codes and message substrings in headings or opening lines:** replace variable hostnames, timestamps and request IDs with placeholders while preserving literal strings (`ERROR 2003 (HY000)`, `ECONNREFUSED`) for search.
+2. **Provide error text as plain text rather than screenshots:** search tools cannot index error codes inside images.
+
+## Run read-only checks before changing state {#triage-before-fix}
+
+One error message often has two or three distinct causes. Suggesting configuration edits or service restarts as the first step can waste time, erase logs and disrupt traffic.
+
+Start with read-only checks (port probes, status queries, recent log entries) to separate the causes:
+
+```mermaid
+flowchart TD
+    A["Client hits ERROR 2003 connection failure"] --> B["Run nc -vz HOST_IP 3306 (read-only)"]
+    B -->|"Connection timed out"| C["Firewall or routing drop → check inbound ACLs"]
+    B -->|"Connection refused"| D["On host, run ss -lntp (read-only)"]
+    D -->|"Nothing on 3306"| E["Check service status, configured port, and skip_networking (read-only)"]
+    E -->|"Stopped and expected to run"| F["Inspect error log, then start the service"]
+    E -->|"Non-default port or local socket only"| G["Connect to the actual port or update listener config"]
+    D -->|"Bound to 127.0.0.1:3306 only"| H["Update bind_address and restart in maintenance window"]
+```
+
+When there are only two or three branches, a three-column table (check command, observed output, next step) works just as clearly—much like [Kubernetes Debug Running Pods](https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/), which narrows down pod state with read-only commands before changing anything.
+
+## Place impact notes directly above risky commands {#label-risk}
+
+During an incident, readers often copy commands before reading footnotes at the bottom. Whenever a fix has side effects, state three details directly above the command block:
+
+- **Service or connection impact** (restarts, failovers, locking operations);
+- **Data loss risk** (skipping replication errors, rolling back to an earlier snapshot);
+- **Preparation** (copying config files or logs before restarting).
+
+For irreversible actions such as removing log files or resetting metadata, state the concrete effect instead of writing “use with caution.”
+
+## A reusable entry structure {#template}
+
+Use these five sections when writing an entry, or merge them into short paragraphs for simple errors:
+
+````markdown
+### [Symptom + exact error code]
+
+Include a scrubbed sample of the literal error output and note affected versions.
+
+```text
+ERROR 1040 (08004): Too many connections
+```
+
+#### Common causes
+List the most likely causes in order of frequency.
+
+#### Diagnosis (read-only)
+Provide commands that inspect state without changing it:
+
+| Check | Observed output | Likely cause |
+| --- | --- | --- |
+| `SHOW STATUS LIKE 'Threads_connected';` | Near `max_connections` | Unclosed client sessions or traffic spike |
+
+#### Resolution
+Provide steps for each cause. Note restart or traffic impact before the command.
+
+#### Verify recovery
+Give a command and expected output showing normal service has resumed.
+````
+
+## Review checklist {#checklist}
+
+- Does searching for the literal error code find this entry directly?
+- Do the first diagnostic steps avoid restarts and configuration changes?
+- Are possible causes ordered by frequency with objective checks to separate them?
+- Are traffic, data and rollback risks stated directly above any disruptive command?
+- Does the entry end with a concrete check confirming recovery?
+
+Next: version upgrades are another common source of surprises; see [release notes and migration](./release-notes.mdx), or compare standard [procedures](./task.md).

@@ -1,0 +1,10 @@
+{
+  "label": "维护与演进",
+  "position": 7,
+  "link": {
+    "type": "generated-index",
+    "slug": "/category/operations",
+    "title": "维护与演进",
+    "description": "发布之后的长期工作：读者反馈与内容巡检、旧功能废弃下线、存量文档迁移。"
+  }
+}

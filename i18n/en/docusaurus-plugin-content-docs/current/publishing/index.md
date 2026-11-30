@@ -1,7 +1,7 @@
 ---
 title: "Documentation Publishing: Choosing the Right Static Tooling"
-sidebar_label: Documentation Publishing
-sidebar_position: 4
+sidebar_label: Static site generators
+sidebar_position: 1
 description: "Compare publishing tools and understand content, navigation, themes and maintenance costs."
 keywords:
   - Static Site Generators
@@ -63,7 +63,7 @@ These are this site's reasons, not requirements for every documentation project.
 
 ## Extensions affect portability {#rendering-differences}
 
-### Notices depend on the renderer
+### Notices depend on the renderer {#renderer-notices}
 
 Docusaurus notation:
 
@@ -81,7 +81,7 @@ This example applies to 2.x.
 
 A CommonMark-only platform needs a conversion for this extension. It will not automatically produce the same notice. Ordinary blockquotes are usually more portable but look different.
 
-### Interactive components need their runtime
+### Interactive components need their runtime {#runtime-components}
 
 ```mdx
 import MarkupWorkshop from '@site/src/components/MarkupWorkshop';
@@ -103,4 +103,4 @@ To try a real build, [download the minimal Markdown site template](pathname:///d
 
 Before publishing, check key entry points, images, downloads and language switching, then verify the hosted address. A first release can go to a small set of readers and improve based on the problems they encounter.
 
-Next: [return to markup practice](../markup/index.mdx?exercise=intro), or use the [author review checklist](../information-design/index.mdx#scorecard).
+Next: for offline handoffs see [exporting Markdown to styled PDF and Word](./offline-export.mdx), or revisit [workflow and versioning](../workflow/index.mdx), [markup practice](../markup/index.mdx?exercise=intro) and the [author review checklist](../information-design/index.mdx#scorecard).

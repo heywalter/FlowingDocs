@@ -12,67 +12,71 @@ type Wires = {
   toOutput: string
 }
 
-// Time spent on each step. Step 0 resets the stage; steps 1–5 tell the story.
-const DURATIONS = [900, 2400, 3200, 2400, 2400, 3400]
+// Time spent on each step (steps 1–5 loop continuously unless paused or reduced-motion).
+const DURATIONS = [900, 2600, 3200, 2600, 2600, 3600]
 const LAST_STEP = DURATIONS.length - 1
 const SEGMENTS = [0, 1, 2, 3]
 
 const COPY = {
   zh: {
-    label: '网站生成过程',
-    eyebrow: '生成流程 · 可分步查看或播放一次',
-    summary: '内容、结构、主题分别维护。静态生成器在构建时把它们装配成普通 HTML，读者直接读取这些页面。修改后需要重新构建并发布；是否支持增量构建取决于工具和配置。',
-    tagContent: '内容 · Markdown',
-    tagStructure: '结构 · 侧边栏',
-    tagTheme: '主题 · 配置',
-    brand: '品牌色',
-    tagGenerator: '静态生成器',
-    steps: ['解析 Markdown', '计算侧边栏与路由', '装配主题', '预渲染 HTML'],
-    status: ['待命', '待命', '装配中', '已完成', '已完成', '重新生成'],
+    label: '文档流转与多端生成过程',
+    eyebrow: '全流程示意 · 自动循环，点击步骤可停在任意阶段',
+    summary: '以 Markdown、AsciiDoc 或 DITA 编写的正文内容、目录与 Git 版本、网页主题与离线模板分开维护。构建与导出管线把同一套源文件生成静态网页、离线 PDF 或可编辑 Word，源文件修改后经评审同步重新生成。',
+    tagContent: '内容 · Markdown / AsciiDoc / DITA',
+    tagStructure: '结构与版本 · 目录 + Git',
+    gitBadge: 'PR #42 ✓',
+    tagTheme: '样式 · 主题与模板',
+    brand: 'Web · PDF · Word',
+    tagGenerator: '构建与导出管线',
+    steps: ['解析源码与校验链接', '组织目录与产品版本', '套用网页主题或导出模板', '产出网站与离线手册'],
+    status: ['待命', '待命', '构建与导出中', '已完成', '已完成', '重新生成'],
     titleOld: 'MySQL 服务运维指南',
     titleNew: 'MySQL 运维手册',
     tree: ['├ 实例初始化', '├ 存储引擎', '└ 故障排查'],
     body: '初始化数据库前，核实数据目录权限与 3306 端口占用。',
     url: 'example.com/docs/install',
+    deliveries: ['在线网页', 'PDF 手册', 'Word .docx'],
     unchanged: '未变化',
     updated: '已更新',
     captions: [
-      '内容、结构、主题分开维护，都是纯文本或配置文件。',
-      '生成器在构建时把三者装配到一起，而不是在访问时拼装。',
-      '输出的是普通 HTML 文件，可以直接托管。',
-      '读者打开的是已经装配好的页面。',
-      '修改后重新生成，再发布新版本。示意图只高亮内容发生变化的页面。',
+      '正文、目录和样式模板分开存放，改文字不用动排版。',
+      '构建和导出管线统一解析源码、检查链接，按不同出口套用样式。',
+      '同一份源文件可以按需要生成静态网页、离线 PDF 或可编辑 Word。',
+      '读者在线看网页，断网或内网环境直接拿同源的离线手册。',
+      '源文件改完合入后，网页和离线手册一起重新生成，省得两边对不上。',
     ],
-    reduced: '源文件经生成器装配为静态页面，读者直接读取；修改后需要重新生成并发布。',
+    reduced: '正文、目录和样式分开存放，经 Git 评审后由构建管线输出网页与离线 PDF / Word；源文件改动后重新生成即可同步更新。',
     pause: '暂停',
     play: '播放',
   },
   en: {
-    label: 'Assembly process explainer',
-    eyebrow: 'The generation process · choose a step or play once',
-    summary: 'Content, structure, and theme are maintained separately. The static generator assembles them into plain HTML at build time, and readers open those pages directly. After editing, rebuild and publish. Incremental build support depends on the tool and configuration.',
-    tagContent: 'Content · Markdown',
-    tagStructure: 'Structure · sidebar',
-    tagTheme: 'Theme · config',
-    brand: 'Brand color',
-    tagGenerator: 'Static generator',
-    steps: ['Parse Markdown', 'Resolve sidebar and routes', 'Assemble theme', 'Pre-render HTML'],
-    status: ['Idle', 'Idle', 'Assembling', 'Done', 'Done', 'Rebuild'],
+    label: 'Document flow and multi-channel build explainer',
+    eyebrow: 'End-to-end flow · loops automatically, or click any step to pause',
+    summary: 'Plain-text sources (Markdown, AsciiDoc or DITA), navigation with Git history, and web themes or print templates stay separate. Build and export pipelines turn one source into static HTML, offline PDFs and editable Word files.',
+    tagContent: 'Source · Markdown / AsciiDoc / DITA',
+    tagStructure: 'Structure & Git',
+    gitBadge: 'PR #42 ✓',
+    tagTheme: 'Styling · Themes & templates',
+    brand: 'Web · PDF · Word',
+    tagGenerator: 'Build & export pipeline',
+    steps: ['Parse source & check links', 'Resolve sidebar & versions', 'Apply web theme or template', 'Output site & offline files'],
+    status: ['Idle', 'Idle', 'Building & exporting', 'Done', 'Done', 'Rebuild'],
     titleOld: 'MySQL Operations Guide',
     titleNew: 'MySQL Operations Handbook',
     tree: ['├ Instance setup', '├ Storage engines', '└ Troubleshooting'],
     body: 'Check data directory permissions and port 3306 before you initialize the database.',
     url: 'example.com/docs/install',
+    deliveries: ['Web site', 'Offline PDF', 'Word .docx'],
     unchanged: 'Unchanged',
     updated: 'Updated',
     captions: [
-      'Content, structure, and theme live in separate plain-text or config files.',
-      'The generator assembles all three at build time instead of when a reader visits.',
-      'The output is plain HTML that any static host can serve.',
-      'Readers open pages that are already assembled.',
-      'After editing, rebuild and publish. The diagram highlights changed content, not the scope of the actual build.',
+      'Prose, navigation, and styling templates live separately, so text edits never fight layout.',
+      'Build and export pipelines parse sources, check links, and apply the right theme or print template.',
+      'One source produces static HTML pages alongside styled PDF and editable Word deliverables.',
+      'Online readers browse the site while air-gapped teams receive matching offline manuals.',
+      'Once a reviewed edit merges, every output rebuilds from the same source so copies stay in sync.',
     ],
-    reduced: 'Sources are assembled into static pages that readers open directly. After editing, rebuild and publish.',
+    reduced: 'Content and styling stay separate; reviewed changes in Git rebuild into both websites and offline PDF/Word files.',
     pause: 'Pause',
     play: 'Play',
   },
@@ -80,9 +84,9 @@ const COPY = {
 
 const SWATCHES = ['#6654d9', '#087f78', '#334155']
 const FILES = [
-  { name: 'index.html', updated: false },
-  { name: 'install.html', updated: true },
-  { name: 'storage.html', updated: false },
+  { name: 'docs/install.html', updated: true },
+  { name: 'manual-v2.pdf', updated: true },
+  { name: 'manual-v2.docx', updated: true },
 ]
 
 // Smooth S-curve between two points, used for the connectors.
@@ -93,8 +97,8 @@ function curve(x1: number, y1: number, x2: number, y2: number) {
 
 export default function AssemblyLoop({ locale }: Props) {
   const c = COPY[locale]
-  const [step, setStep] = useState(4)
-  const [paused, setPaused] = useState(true)
+  const [step, setStep] = useState(1)
+  const [paused, setPaused] = useState(false)
   const [reduced, setReduced] = useState(false)
   const [wires, setWires] = useState<Wires | null>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -107,7 +111,10 @@ export default function AssemblyLoop({ locale }: Props) {
     const query = window.matchMedia('(prefers-reduced-motion: reduce)')
     const apply = () => {
       setReduced(query.matches)
-      if (query.matches) setStep(LAST_STEP)
+      if (query.matches) {
+        setStep(LAST_STEP)
+        setPaused(true)
+      }
     }
     apply()
     query.addEventListener('change', apply)
@@ -117,8 +124,7 @@ export default function AssemblyLoop({ locale }: Props) {
   useEffect(() => {
     if (paused || reduced) return
     const timer = window.setTimeout(() => {
-      if (step === LAST_STEP) setPaused(true)
-      else setStep(step + 1)
+      setStep(prev => (prev >= LAST_STEP ? 1 : prev + 1))
     }, DURATIONS[step])
     return () => window.clearTimeout(timer)
   }, [step, paused, reduced])
@@ -205,7 +211,10 @@ export default function AssemblyLoop({ locale }: Props) {
             <div className={`${styles.ln} ${styles.lnShort}`} />
           </div>
           <div className={`${styles.card} ${styles.src}`} style={{ '--d': '0.7s' } as React.CSSProperties}>
-            <div className={styles.tag}>{c.tagStructure}</div>
+            <div className={styles.tagRow}>
+              <span className={styles.tag}>{c.tagStructure}</span>
+              <span className={styles.gitPill}>{c.gitBadge}</span>
+            </div>
             <div className={styles.tree}>
               {c.tree.map(line => (
                 <div key={line}>{line}</div>
@@ -272,6 +281,11 @@ export default function AssemblyLoop({ locale }: Props) {
                 <span className={styles.new}>{c.titleNew}</span>
               </h3>
               <p className={styles.bodyText}>{c.body}</p>
+              <div className={styles.deliveryStrip}>
+                {c.deliveries.map(item => (
+                  <span key={item}>{item}</span>
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -280,7 +294,7 @@ export default function AssemblyLoop({ locale }: Props) {
       <div className={styles.controls}>
         <p key={step} className={styles.caption}>{caption}</p>
         <div className={styles.stepChoices} aria-label={locale === 'zh' ? '选择生成阶段' : 'Choose a stage'}>
-          {(locale === 'zh' ? ['源文件', '生成', '网站文件', '读者访问', '修改后'] : ['Source', 'Build', 'Files', 'Readers', 'Edit again']).map((label, index) => (
+          {(locale === 'zh' ? ['源文件', '构建与导出', '多端产物', '读者获取', '修改后'] : ['Source', 'Build & export', 'Outputs', 'Readers', 'Edit again']).map((label, index) => (
             <button
               key={label}
               type="button"
@@ -299,8 +313,10 @@ export default function AssemblyLoop({ locale }: Props) {
             type="button"
             className={styles.pause}
             onClick={() => {
-              if (paused) setStep(1)
-              setPaused(value => !value)
+              setPaused((value) => {
+                if (value) setStep(prev => (prev >= LAST_STEP ? 1 : prev + 1))
+                return !value
+              })
             }}
           >
             {paused ? <PlayIcon /> : <PauseIcon />}

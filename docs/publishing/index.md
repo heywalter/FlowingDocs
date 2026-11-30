@@ -1,7 +1,7 @@
 ---
 title: 文档发布：怎样选择静态发布工具与方案
-sidebar_label: 文档发布
-sidebar_position: 4
+sidebar_label: 静态站点发布
+sidebar_position: 1
 description: "比较常见发布工具，结合本站说明内容、导航、主题与维护成本。"
 keywords:
   - 静态站点生成器
@@ -63,7 +63,7 @@ FlowingDocs 同时维护博客、文档和中英文内容，也需要嵌入交�
 
 ## 扩展写法会影响迁移 {#rendering-differences}
 
-### 提示框依赖渲染工具
+### 提示框依赖渲染工具 {#renderer-notices}
 
 Docusaurus 的写法：
 
@@ -81,7 +81,7 @@ Docusaurus 的写法：
 
 迁移到仅支持 CommonMark 的平台时，需要转换这种扩展；它不会自动变成同样的提示框。普通引用写法通常更容易迁移，但表现不同。
 
-### 交互组件依赖运行环境
+### 交互组件依赖运行环境 {#runtime-components}
 
 ```mdx
 import MarkupWorkshop from '@site/src/components/MarkupWorkshop';
@@ -103,4 +103,4 @@ import MarkupWorkshop from '@site/src/components/MarkupWorkshop';
 
 发布前至少检查主要入口、图片、下载包和语言切换，再检查实际托管地址。第一次发布可以先让少量读者试用，根据他们遇到的问题调整。
 
-接下来：[返回标记语言练习](../markup/index.mdx?exercise=intro)，或使用[作者自查清单](../information-design/index.mdx#scorecard)。
+接下来：需要交付离线手册时可查看[导出 PDF / Word 与自定义样式](./offline-export.mdx)，或回到[协作与版本管理](../workflow/index.mdx)、[标记语言练习](../markup/index.mdx?exercise=intro)与[作者自查清单](../information-design/index.mdx#scorecard)。

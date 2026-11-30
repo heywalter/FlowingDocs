@@ -1,0 +1,138 @@
+---
+title: "图表、截图与终端演示：选择便于维护的配图格式"
+sidebar_label: 图表与截图资产
+sidebar_position: 3
+description: "对比文本画图（Mermaid）、含源矢量图（.drawio.svg）、UI 截图与脚本化终端演示（VHS），兼顾暗黑模式、多语言与离线 PDF/Word 交付。"
+keywords:
+  - Diagrams as Code
+  - Mermaid
+  - drawio.svg
+  - 技术文档配图
+  - 文档截图规范
+  - VHS 终端录制
+  - 暗黑模式适配
+image: /img/flowingdocs.png
+tags:
+  - diagrams
+  - markup-languages
+  - tooling-tradeoffs
+  - docs-as-code
+---
+
+import AssetFormatChooser from '@site/src/components/DocsWorkflow/AssetFormatChooser';
+import AsciinemaTerminalDemo from '@site/src/components/DocsWorkflow/AsciinemaTerminalDemo';
+
+合理的配图有助于理解流程和结构，但图片也是文档中最容易过期的部分。界面改动、站点切换暗黑模式或导出离线手册时，选错格式会增加不少返工。下面对比几种常见配图与终端录制格式在版本对比、二次修改、暗黑模式和多端导出上的取舍。
+
+## 对比三种常见配图方式 {#choose-asset-type}
+
+下面对比三种配图格式在版本对比、暗黑背景与后期维护上的表现：
+
+<AssetFormatChooser />
+
+### 1. 文本画图（Mermaid / D2 / PlantUML）：适合流向与时序 {#diagrams-as-code}
+
+调用顺序、状态流转和判断分支适合直接用代码写在 Markdown 中。以本站已启用的 [Mermaid](https://mermaid.js.org/) 为例：
+
+````markdown
+```mermaid
+sequenceDiagram
+    participant C as 客户端
+    participant P as 连接池
+    participant DB as 数据库主库
+    C->>P: 请求会话
+    P->>DB: 校验连接存活 (ping)
+    DB-->>P: OK
+    P-->>C: 返回可用连接
+```
+````
+
+渲染结果会随网页的浅色和暗黑主题自动切换，修改节点文字也能在 Git Diff 中直接看到：
+
+```mermaid
+sequenceDiagram
+    participant C as 客户端
+    participant P as 连接池
+    participant DB as 数据库主库
+    C->>P: 请求会话
+    P->>DB: 校验连接存活 (ping)
+    DB-->>P: OK
+    P-->>C: 返回可用连接
+```
+
+- **适用边界**：节点超过 12～15 个，或需要精确排版（如多层网络拓扑、硬件接口示意图）时，自动布局容易产生较多交叉连线，换用矢量绘图工具更合适。
+
+### 2. 含源矢量图（`.drawio.svg` / `.excalidraw.svg`）：适合复杂架构图 {#editable-svg}
+
+维护架构图时常见的问题是仓库里只存了导出的 `arch.png`，后续修改找不到源工程文件，只能重画。
+
+一个实用的办法是保存为**内嵌源数据的 SVG**。例如在 [diagrams.net / Draw.io](https://www.diagrams.net/) 中选择 `File → Export as → SVG` 并勾选 **Include a copy of my diagram**，保存为 `arch.drawio.svg`：
+
+- **图片与源文件合一**：文档里直接用 `![架构说明](./img/arch.drawio.svg)` 引用；以后需要增删节点或做英文版时，把同一个 `.drawio.svg` 拖回 Draw.io 即可继续编辑。
+- **暗黑模式兼容**：避免使用“透明底 + 纯黑线条文字”。在图底层加一块柔和浅色底板（如 `#f8fafc`）或使用自适应配色，能保证暗黑网页和印刷 PDF 里都清晰可读。
+- **离线 Word 兼容**：如[离线交付常见注意事项](../publishing/offline-export.mdx#common-pitfalls)所述，如果读者使用较老版本的 Office 或 WPS，导出 `.docx` 时可顺手将复杂 SVG 栅格化为高分辨率 PNG。
+
+### 3. UI 截图：按需截取、局部呈现、及时脱敏 {#screenshots}
+
+截图的更新成本最高。截图前可以先判断：只写菜单路径（例如“在设置 → 网络中开启 TLS”）是否已经够清楚。确实需要截图定位复杂界面时，注意四点：
+
+1. **只截目标控件与紧邻上下文**：不截整块高分辨率桌面，既避免字号缩得过小，也减少无关侧边栏改版带来的重截工作。
+2. **命令行、配置和报错日志不以截图替代纯文本**：读者需要复制命令，搜索引擎也无法检索图片里的错误码。
+3. **提交前脱敏**：遮盖或替换真实密钥、账号邮箱、内网真实地址（示例地址可使用 RFC 5737 保留段如 `192.0.2.10` 或 `example.com`）以及个人书签栏。
+4. **用 Playwright 脚本固化截图路径，并借助 AI 维护**：界面更新频繁时，手动框选重截既慢又容易漏，更省事的做法是在仓库里保留一份固定视口（如 `1280×720`、`deviceScaleFactor: 2`）和确定性测试数据的 Playwright 脚本，定位稳定元素（`data-testid` 或语义角色）后调用 `locator.screenshot()` 精准裁剪输出。配合 AI 编程工具对照前端源码编写与更新这类脚本，既能一键批量重拍并天然避开生产敏感数据，也能顺带验证文档步骤是否仍可走通（界面变更如何对接前端源码与自动化核对，见[AI 协作：防止 UI 文档过期](../workflow/ai-collaboration.mdx#ui-code-sync)与[分层文档验证集](../workflow/review-and-ci.mdx#verification-cases)）。
+
+### 4. 终端操作演示：可复制的交互录制（asciinema）与声明式脚本（VHS） {#terminal-demos}
+
+展示命令行操作过程时，传统录屏软件很难保持字号一致，且参数微调后就要重录。文档仓库里通常在两种工具间按场景选择：
+
+| 方式 | 代表工具 | 源文件与产物 | 最大特点与适用场景 |
+| --- | --- | --- | --- |
+| **可复制交互式录制** | [asciinema](https://asciinema.org/)（配合 `asciinema-player`） | 录制为纯文本 `.cast` 文件（几 KB，适合进 Git） | 网页播放时矢量清晰、**读者暂停即可直接选中并复制里面的命令与输出**；适合在线文档站展示真实终端交互 |
+| **声明式脚本生成动图** | [VHS](https://github.com/charmbracelet/vhs) | 纯文本 `.tape` 脚本 → `.gif` / `.mp4` / `.webm` | 命令改动后在 CI 里自动重新渲染，可直接放进 GitHub README 或离线 Word/PDF，但画面为像素、无法复制文字 |
+
+使用 **asciinema** 录制一条可回放、可复制的终端记录，并在需要兼容 GitHub README 或离线手册时用官方 [`agg`](https://github.com/asciinema/agg) 导出 GIF 备用：
+
+```bash
+# 录制单条命令输出为纯文本 .cast（-i 2 将空闲等待压缩到 2 秒以内）
+asciinema rec -i 2 -c "mysqld --version" demo.cast
+
+# 本地终端直接回放检查（按空格暂停、Ctrl+C 退出）
+asciinema play demo.cast
+
+# 需要嵌入离线文档或不支持 JS 播放器的平台时，再导出 GIF 备选
+agg demo.cast demo.gif
+```
+
+下面是一段基于 `.cast` 事件流的 MySQL 登录与查询交互回放示例（在网页中可随时暂停并直接拖选复制终端命令）：
+
+<AsciinemaTerminalDemo />
+
+使用 **VHS** 将命令与停顿写成声明式 `.tape` 脚本随文档维护（VHS 原生输出 `.gif`、`.mp4`、`.webm` 或 PNG 序列帧）：
+
+```text
+Output demo.gif
+Set FontSize 15
+Set Width 760
+Set Height 320
+
+Type "mysqld --version"
+Enter
+Sleep 1.5s
+```
+
+命令或输出变化时，重新运行 `vhs demo.tape` 即可更新产物。无论选用 asciinema 还是 VHS，若需要录制连接数据库执行 SQL 查询的过程，都应在本地测试容器中使用测试配置文件（如 `mysql --defaults-extra-file=./test.cnf -e "SELECT VERSION();"`）完成非交互认证，避免 `mysql -p` 停在密码输入提示导致录制卡住，也不要把真实密码明文写进命令参数。
+
+## 配图仍需配套文字说明 {#text-pairing}
+
+无论选用哪种配图方式，正文仍应保留关键文字（参考[概念说明中的图文配合](../information-design/concept.md#visuals)）：
+- **说明核心结论与箭头含义**：标明实线、虚线分别代表同步调用、数据流向还是异步复制；
+- **填写有意义的 `alt` 文本**：例如 `![主库故障后连接池切换至备库](./img/failover.drawio.svg)`，而不是 `![图片1](./img/1.png)`，方便读屏工具、图片未加载场景和站内检索理解内容。
+
+## 自查清单 {#checklist}
+
+- 图中的命令、配置和报错文本是否已经在正文中给出可复制、可搜索的纯文本？
+- 架构图是否保留了可继续编辑的源文件（如 Mermaid 或 `.drawio.svg`）？
+- 切换到暗黑模式后，线条、箭头和标注文字是否仍有足够对比度？
+- 截图是否已脱敏并压缩体积（参考[二进制资产管理](../workflow/index.mdx#binary-assets)）？
+
+下一步：可以继续查看[故障排查](../information-design/troubleshooting.mdx)与[发版与迁移说明](../information-design/release-notes.mdx)。

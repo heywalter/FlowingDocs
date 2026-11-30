@@ -1,0 +1,110 @@
+---
+title: "存量文档迁移：从 Word、飞书或 Confluence 迁入代码仓"
+sidebar_label: 存量文档迁移
+sidebar_position: 2
+description: "先对存量文档做盘点分流，再按格式转换清理、目录重构与双轨过渡四步平滑迁入 Git，避免把历史过期内容原样搬进新仓库。"
+keywords:
+  - 文档迁移
+  - Word 转 Markdown
+  - Confluence 迁移
+  - 飞书文档导出
+  - Docs-as-Code 落地
+  - 技术写作
+image: /img/flowingdocs.png
+tags:
+  - content-maintenance
+  - docs-as-code
+  - pandoc
+  - documentation-engineering
+---
+
+import MigrationTriageDemo from '@site/src/components/DocsWorkflow/MigrationTriageDemo';
+
+不少团队接手文档工程时，手里已经积攒了几十份 Word 手册，或几百页飞书、语雀、Confluence 页面。如果直接用脚本把所有旧页面一次性转成 Markdown 放进新站点，往往要花大量时间修补破碎格式，结果也只是把几年前的过期内容换了个地方存放。把存量文档迁进 Git，更稳的节奏是先做盘点分流，再按模块分四步推进，并提前清掉最耗时的三类格式残渣。
+
+## 转换前先做存量分流 {#inventory-triage}
+
+动手转换格式前，先拉出存量目录清单，按“是否随产品版本持续维护、谁在读、谁在改”分成四类处理。
+
+常见四种存量文档的分流去向如下：
+
+<MigrationTriageDemo />
+
+通常只有**对外产品手册、安装运维指南、接口与配置参考、高频内部工程规范**这几类长期演进的内容，迁入 Git 才能收回工具链维护成本。过程性的项目周报、需求讨论和会议纪要留在原有的在线协作平台更合适。
+
+## 按模块分四步推进迁移 {#four-step-path}
+
+不要等到全站几百页全部改完才第一次上线。挑选一个边界清晰、近期正好要发版的模块做试点，按四步推进：
+
+1. **定好新目录骨架与写作约定**
+   先在空仓库搭好构建、预览和基础目录（见[目录与 URL 规划](../planning/index.mdx)），约定图片存放相对路径和标题锚点规则，避免每个人转出来的目录各不相同。
+2. **工具提取初稿与本地化图片**
+   - `.docx` 文件可用 Pandoc 提取 Markdown 初稿，并自动把内嵌图片解包到指定文件夹：
+
+     ```bash
+     pandoc legacy-manual.docx \
+       --from=docx \
+       --to=gfm \
+       --wrap=none \
+       --extract-media=./assets \
+       -o draft.md
+     ```
+
+   - Confluence、飞书或 Notion 导出的 Markdown/HTML 往往带有临时签名的云端图片外链（几天后就会 403 失效），入仓前需用脚本把外链图片统一下载到本地目录并改写为相对路径。
+3. **清理转换残渣并按体裁拆合**
+   机器转出来的初稿不能直接合并。需要清掉多余的转义符、空表格头、残留内联 `<span style="...">`，再把原来混在百页 Word 里的背景、操作步骤和参数大表按[信息表达体裁](../information-design/index.mdx)拆成可独立检索的页面。
+4. **单向冻结旧入口，避免双写冲突**
+   过渡期内需要守住一条规则：**迁完一个模块，就把原平台对应页面改为只读并在顶部放上新文档站链接**。如果允许一部分人继续改旧 Word / Wiki、另一部分人改 Git 仓库，两边内容很快就会出现不一致。
+
+## 迁移中最耗时的三个整理细节 {#cleanup-details}
+
+格式转换工具只能完成机械语法映射，下面三类历史写法往往最耗人工整理时间：
+
+| 传统文档常见写法 | 直接转换结果 | 建议整理方式 |
+| --- | --- | --- |
+| **跨行跨列大表里塞长命令与多级列表** | 丢失合并关系，或生成大段难维护的 HTML `<table>` | 将操作步骤移出表格改为编号小节（见[表格与合并单元格取舍](../markup/index.mdx?syntax=asciidoc&exercise=table-spans)），仅在必要处保留清洁 HTML 表或评估 AsciiDoc |
+| **标题文字里手写 `3.2.1` 等章节号** | 网页目录与离线自动编号叠加成 `3.2.1 3.2.1`，插节时全得手改 | 删除标题中的手工序号；导出 PDF / Word 需要编号时交给 Pandoc `--number-sections` 自动生成 |
+| **在线文档复制带入的云端临时图床与内联 `<span style>`** | 几天后图片签名过期报 403，残留颜色字号破坏暗黑模式 | 入仓前用脚本批量下载图片为仓库相对路径，并剥离冗余内联样式标签 |
+
+### 示例：Pandoc 从 Word 提取的原始草稿 vs 清理后源码 {#cleanup-example}
+
+下面是一段真实的 `.docx` 转换典型残渣与清理后的对照（手工编号、内联红字、固定英寸宽高和云端外链都会拖垮后续维护）：
+
+```markdown
+<!-- 转换直出（不建议直接合入） -->
+## 3.2.1 连接超时配置
+
+<span style="color:#cc0000">注意：</span>修改 query\_timeout 后**立即生效**。
+
+![](https://cdn.example.invalid/tmp-signed/img01.png?expires=1730000000){width="6.1in" height="2.4in"}
+```
+
+```markdown
+<!-- 清理并补齐边界后的可维护源码 -->
+## 连接超时配置 {#timeout-limits}
+
+:::warning
+修改 `query_timeout` 仅影响当前会话后续发起的查询，正在执行的查询不受影响。
+:::
+
+![连接超时生效范围示意](./assets/timeout-flow.svg)
+```
+
+旧 Wiki 切到新站点时，同步把原页面路径写进静态托管重定向表（例如 Netlify `static/_redirects`），避免历史书签和工单链接变成 404：
+
+```text
+/wiki/display/OPS/MySQL+Install    /docs/getting-started/install/    301
+/wiki/pages/viewpage.action        /docs/operations/                 301
+```
+
+除了清理源码，把文档搬进 Git 的同时，也要按[写作环境与浏览器编辑入口](../markup/editors.mdx#browser-path)配好“编辑此页”和 PR 预览链接，给产品、支持团队做一次简短的实操演示，避免迁移后只有文档负责人一个人会提交修改。
+
+## 迁移自查清单 {#checklist}
+
+- 是否已筛掉临时会议纪要和不再维护的停产旧资料，只迁移需要持续演进的文档？
+- 转换带出的临时云端图床链接，是否已全部下载转为仓库内的相对路径图片？
+- 机器转换残留的内联 HTML 样式、手工标题序号和断裂代码块是否已清理干净？
+- 已完成切换的模块，旧 Wiki 或在线文档页面是否已设为只读并挂上跳转新站点的提示？
+- 非研发协作者是否已经跑通过一次浏览器提交修改与查看 PR 预览的流程？
+
+下一步：完成迁移后，可以回到[文档总览](../index.md)按日常问题随时查阅各环节方法，或结合[评审与自动化检查](../workflow/review-and-ci.mdx)逐步补齐仓库校验。

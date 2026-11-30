@@ -1,0 +1,92 @@
+---
+title: "Hosting, private deployment, and access control"
+sidebar_label: Hosting and access control
+sidebar_position: 5
+description: "Compare public static hosts, reverse-proxy SSO, audience-split builds and air-gapped product bundles, and avoid hiding sensitive docs in client-side code."
+keywords:
+  - Documentation Hosting
+  - Private Documentation
+  - SSO Access Control
+  - Air-Gapped Docs
+  - Bundled Help
+  - Documentation Engineering
+image: /img/flowingdocs.png
+tags:
+  - static-sites
+  - architecture
+  - tooling-tradeoffs
+  - documentation-engineering
+---
+
+import AccessBoundaryDemo from '@site/src/components/DocsWorkflow/AccessBoundaryDemo';
+
+Publishing open-source docs is as simple as pushing static build files to GitHub Pages, Netlify or Cloudflare Pages. Internal engineering portals, partner-gated API references and air-gapped enterprise software still want the low upkeep of static builds while controlling who can read them.
+
+This page compares three restricted delivery patterns beyond public hosting and highlights a common security mistake in static documentation sites.
+
+## Comparing four hosting and delivery patterns {#hosting-patterns}
+
+| Scenario | Typical setup | Strengths | Constraints to plan for |
+| --- | --- | --- | --- |
+| **Public documentation** | Cloudflare Pages, Netlify, Vercel, GitHub Pages | Built-in CDN, HTTPS and PR preview URLs with minimal maintenance | GitHub Pages lacks custom server headers and native 301 redirect files |
+| **Internal portal (uniform access)** | Static files behind Cloudflare Access, OAuth2 Proxy or corporate SSO gateway | Keeps the documentation repo purely static with zero custom auth code | Web crawlers cannot reach pages; use a build-time local search index (such as Pagefind) |
+| **Role- or tier-gated docs** | Separate build outputs per audience, or a server-authenticated docs app | Unauthorized users never receive restricted JS chunks or search indexes | Maintaining multiple audience builds adds CI configuration |
+| **Air-gapped product bundle** | Package `build/` inside a lightweight Nginx container or serve under the product console (e.g. `/help/`) | Works with zero internet access and stays pinned to the exact installed software version | Must strip external font CDNs, analytics scripts and cloud search calls |
+
+## Example: how this site previews and deploys on GitHub + Netlify {#netlify-example}
+
+This site (**FlowingDocs**) itself uses a straightforward GitHub + **Netlify** public static pipeline with zero application servers to maintain (see the [full Docusaurus setup and Netlify deployment guide](/en/blog/building-a-docusaurus-blog/)):
+
+1. **Automatic PR preview URLs (Deploy Previews):** opening or updating a pull request on GitHub triggers Netlify to run `pnpm build` on that branch and post an isolated preview URL back to the PR. Reviewers can inspect real bilingual layouts, dark mode and interactive widgets directly in the browser without setting up a local toolchain, while GitHub Actions runs `pnpm check:release` in parallel.
+2. **Automatic production deploy on merge:** merging an approved PR into `main` triggers a fresh production build and distributes static assets across Netlify's CDN within minutes; rolling back takes one click to a previous deploy snapshot.
+3. **Edge locale routing (and room for future redirects):** `static/_redirects` in this repository currently defines five `302! Language=en` rules for top-level entry pages (`/`, `/blog`, `/docs`, `/showcase`, `/about`) so Netlify routes English browsers to `/en/...` at the CDN edge while respecting the `nf_lang` cookie after a manual language switch. Whenever published pages move later, permanent `301` redirect rules can be appended to the same file (see [keeping URLs working](../planning/index.mdx#preserve-links)).
+
+## Isolate access at the gateway or build step, not in client components {#avoid-client-hiding}
+
+A static site serves prebuilt HTML, JavaScript data chunks, search indexes and plain-text exports directly to the browser.
+
+A frequent mistake is checking user roles inside an MDX or React component and returning `null` to hide internal endpoints. That hides the paragraph visually while leaving two distinct exposure surfaces: **`sitemap.xml` and `llms.txt` still reveal that restricted pages exist, while browser network payloads, client JS route chunks, local search indexes (`search-index.json`) and plain-text export copies (`llms-full.txt` or per-page `/llms/.../*.md`) expose the full restricted text directly.**
+
+Compare what an unauthorized reader can still retrieve under each pattern:
+
+<AccessBoundaryDemo locale="en" />
+
+When choosing an approach, check first whether every signed-in reader shares the same visibility:
+
+```mermaid
+flowchart TD
+    A["Restricted source docs"] --> B{"Same visibility for all signed-in readers?"}
+    B -->|"Yes (internal team portal)"| C["Build one static bundle and enforce SSO at the gateway"]
+    B -->|"No (customer tiers differ)"| D["Filter sources before build and output separate bundles & indexes"]
+```
+
+Whenever two audiences have different visibility rules, exclude restricted source files **at build time** so public builds and their search indexes never contain private text.
+
+## Four checks before shipping air-gapped static bundles {#airgapped-bundle}
+
+Alongside [offline PDF and Word manuals](./offline-export.mdx), enterprise software often ships the static docs site inside the product installer under a subpath such as `/help/`. Check four details before packaging:
+
+1. **Set the matching `baseUrl` at build time:** when serving under `/help/`, configure `baseUrl: '/help/'` in Docusaurus (or its equivalent) so stylesheets, scripts and images do not request `/` and return 404.
+2. **Remove external fonts and third-party scripts:** check for Google Fonts, remote icon CDNs, comment widgets or analytics tags. In an air-gapped browser, unreachable external requests can stall page rendering for several seconds.
+3. **Switch to an offline local search index:** hosted crawler search (such as Algolia) cannot connect inside isolated networks; enable a build-time local index for offline builds.
+4. **Keep mandatory setup facts inside local prose:** links to external RFCs or GitHub repos will not open inside an air-gapped room, so include essential commands and parameters directly on the page.
+
+Minimal Nginx example mounting a static build under `/help/` behind an internal SSO check:
+
+```nginx
+location /help/ {
+    auth_request /internal/sso-verify;  # Gateway blocks unauthenticated requests for HTML & search indexes alike
+    alias /srv/product-docs/build/;     # Built with baseUrl: '/help/'
+    index index.html;
+    try_files $uri $uri/ =404;
+}
+```
+
+## Review checklist {#checklist}
+
+- Is access enforced at the gateway or server rather than hidden visually inside client-side components?
+- Are static assets, search index chunks and plain-text exports covered by the same authentication rules as HTML pages?
+- When testing an air-gapped build with network access disabled in browser DevTools, do any third-party requests hang?
+- If mounted under a subpath such as `/help/`, do navigation links, images and locale switches all resolve properly?
+
+Next: once documentation is live, ongoing work shifts to gathering reader signals, auditing stale pages and retiring old features—continue to [feedback, upkeep, and deprecation](../operations/index.mdx).

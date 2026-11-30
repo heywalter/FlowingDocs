@@ -24,9 +24,10 @@ This page starts with missing facts, then compares tabs, disclosures and tables.
 
 | Problem | Read |
 | --- | --- |
+| Navigation gets messy past thirty pages | [Site structure and URLs](../planning/index.mdx) |
 | Can the format express merged cells or shared content? | [Markup comparison](../markup/index.mdx) |
-| Background, actions and parameters are mixed together | [Concepts](./concept.md), [procedures](./task.md), [reference](./reference.md) |
-| The published result differs from the editor | [Publishing tools and extensions](../publishing/index.md) |
+| Background, actions, parameters and triage are mixed together | [Concepts](./concept.md), [procedures](./task.md), [reference](./reference.md), [troubleshooting](./troubleshooting.mdx), [release notes](./release-notes.mdx) |
+| The published or exported result differs from the editor | [Publishing tools and extensions](../publishing/index.md), [offline PDF & Word export](../publishing/offline-export.mdx) |
 
 Read these as needed. The same facts can appear in different documents, organized for different reader questions.
 
@@ -142,7 +143,7 @@ These are my review questions, not an industry scoring standard. Select the rele
 
 Tools can check build failures, missing internal links and consistent terminology. Technical correctness and task completion still need review and testing.
 
-### Flag wording for review
+### Flag wording for review {#prose-rules}
 
 [Vale](https://vale.sh/) can flag “takes effect immediately.” It detects a phrase; it cannot decide whether the surrounding explanation is adequate or infer database behavior.
 
@@ -172,7 +173,7 @@ After installing Vale, run `vale example.md`. A warning invites review; a phrase
 
 [DocSifter](https://github.com/heywalter/docsifter) is another option to evaluate for Chinese review. Interpret tool and AI suggestions in context.
 
-### A build check for this repository
+### A build check for this repository {#repo-check}
 
 This example uses this repository's `package.json`, lockfile and `check:docs-links` script. Adapt versions and commands for other projects. It builds the site and checks generated documentation links; it does not verify product behavior or deploy publicly.
 
@@ -213,6 +214,6 @@ jobs:
       - run: pnpm check:docs-links
 ```
 
-This is a workflow example you can adopt. Requiring it for merges needs repository configuration and verification. A successful build does not establish that every claim is correct.
+This is a workflow example you can adopt. Requiring it for merges needs repository configuration and verification. A successful build does not establish that every claim is correct. For separating merge blockers, scheduled external link scans and code-example checks, see [reviews and automated checks](../workflow/review-and-ci.mdx).
 
-Next: [a complete procedure example](./task.md#example), [parameter reference](./reference.md), or [publishing tradeoffs](../publishing/index.md).
+Next: [a complete procedure example](./task.md#example), [parameter reference](./reference.md), [publishing tradeoffs](../publishing/index.md), or real-world examples in [everyday information design traps](/en/blog/interesting-information-design-traps/).

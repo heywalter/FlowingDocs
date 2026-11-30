@@ -1,0 +1,98 @@
+---
+title: "多语言文档：目录路由、翻译同步与链接维护"
+sidebar_label: 多语言文档与同步
+sidebar_position: 4
+description: "结合本站中英双语实践，说明源语言约定、目录布局、标题锚点对齐、界面术语核对与译文过期检测。"
+keywords:
+  - 多语言文档
+  - Docusaurus i18n
+  - 文档本地化
+  - 标题锚点
+  - hreflang
+  - 技术翻译
+image: /img/flowingdocs.png
+tags:
+  - localization
+  - git-workflow
+  - docusaurus
+  - documentation-engineering
+---
+
+import LocalizationDriftDemo from '@site/src/components/DocsWorkflow/LocalizationDriftDemo';
+
+维护双语或多语言文档站时，搭好框架自带的语言切换下拉框只是第一步。日常更新中最容易出问题的，往往是源文档改了一句限制条件而译文没同步、翻译标题后跨页锚点失效，或者把界面按钮名称按字面直译成了产品里根本不存在的词。结合本站中英文并行的维护方式，下面拆解目录组织、链接对齐和同步校验的做法。
+
+## 先定清单一源语言 {#source-of-truth}
+
+如果中英文两侧各自独立增删段落，过几个月后两边描述的往往已不是同一套行为。
+
+- **明确哪一侧是主源（Source of Truth）**：本站以简体中文目录（`docs/`）作为主源，英文目录（`i18n/en/`）作为本地化对应版本。事实更新、结构调整和示例修改先在主源确认，再同步到其他语言。
+- **不要求逐字对译，但保持行动与边界一致**：不同语言的语序和段落长短可以自然调整，前提是默认值、单位、前置条件、风险提示和命令示例保持一致。
+
+## 两种常见多语言目录组织方式 {#directory-layout}
+
+静态站点生成器通常采用下面两种目录结构之一：
+
+| 组织方式 | 目录形态示例 | 优点 | 需要注意的地方 |
+| --- | --- | --- | --- |
+| **按语言分根目录**（Docusaurus、MkDocs 等常用） | `docs/task.md` 与 `i18n/en/.../task.md` | 各语言目录树独立清晰，构建器可按语言单独打包或回退；适合对接 Crowdin / Weblate 等翻译平台 | 两个文件相隔较远，改源文档时容易忘记同步对应路径下的译文 |
+| **同目录语言后缀**（Hugo、部分 Next.js 站点常用） | `docs/task.zh.md` 与 `docs/task.en.md` | 源文和译文紧挨在同一文件夹，可共用同目录相对路径图片，漏改一眼可见 | 语言达到四五种以上时，单个文件夹内文件数量成倍膨胀，浏览略显拥挤 |
+
+如果采用分根目录方式（如本站），建议非语言相关的公共静态资源放在统一的 `static/` 下，或配置构建脚本在导出时允许译文复用源目录中的无文字示意图，减少重复拷贝同一张图片。
+
+## 多语言同步最容易漏掉的三处错位 {#three-mismatches}
+
+源文档更新或直译时常见的三类错位与对齐后的效果如下：
+
+<LocalizationDriftDemo />
+
+### 1. 翻译标题导致 `#anchor` 锚点变化 {#anchor-drift}
+
+如果不写显式标题 ID，构建器会根据标题文字自动生成锚点：`## 参数限制` 生成 `#参数限制`，翻译成 `## Parameter limits` 后则变成 `#parameter-limits`。一旦其他页面链接了这个小节，或者读者在带锚点的 URL 上切换语言，跳转就会落空。
+
+处理方式很简单：**被跨页引用或重要的章节标题，统一显式加上固定的英文短横线 ID**（如 `## 参数限制 {#limits}` 与 `## Parameter limits {#limits}`）。
+
+### 2. 界面文案与专有名词被“回译”走样 {#ui-term-drift}
+
+软件界面上英文原本叫 `Preferences → Connections`，中文界面叫 `首选项 → 连接`。如果翻译人员或机器不看实际界面、只对照中文源稿按字面翻译，很容易写成 `First Options → Connect`，导致英文界面用户找不到对应菜单。
+
+翻译涉及界面路径、CLI 子命令、权限角色名或状态枚举值时，必须核对产品对应语言包或英文界面的真实名称，并在仓库术语表里固定下来。
+
+### 3. 源文补了限制，译文停留在旧版本 {#silent-drift}
+
+源文档只改了两行参数范围，最容易在发版匆忙时漏掉译文同步。可以用两种简单的检查补漏：
+
+- **同一次 PR 同步，或用脚本按 Git 修改记录列出待同步译文**：对比源语言文件的最后修改提交时间与对应译文文件的提交时间，找出落后于源文的页面清单（在 CI 中使用需配置 `fetch-depth: 0` 保留完整提交历史，避免浅克隆导致时间戳失真）：
+
+  ```bash
+  git ls-files -z -- 'docs/*.md' 'docs/*.mdx' | while IFS= read -r -d '' src; do
+    rel="${src#docs/}"
+    dst="i18n/en/docusaurus-plugin-content-docs/current/$rel"
+    [ -f "$dst" ] || { echo "MISSING: $dst"; continue; }
+    t_src=$(git log -1 --format=%ct -- "$src")
+    t_dst=$(git log -1 --format=%ct -- "$dst")
+    if [ -n "$t_src" ] && [ -n "$t_dst" ] && [ "$t_src" -gt "$t_dst" ]; then
+      echo "STALE: $dst"
+    fi
+  done
+  ```
+
+- **构建后校验双语互链与标题锚点对齐**：本站的 `scripts/test-ai-content.mjs` 会在每次构建后直接解析中英文 HTML 产物，校验双向 `hreflang` 链接是否成对存在，并逐页比对同一篇文档在两种语言下生成的 `h2/h3/h4` 标题 `#id` 集合，只要有一侧漏写显式锚点或改了 ID，CI 会立刻报错。
+
+## 让源文档本身更容易翻译 {#write-for-localization}
+
+很多翻译返工其实可以在写源文档时提前避免：
+
+1. **少把文字画死在位图里**：截图或导出 PNG 里的中文说明每改一次，多语言版本就要重新修图。优先用 Mermaid 或可编辑的 `.drawio.svg`（见[图表与截图选择](../markup/visual-assets.mdx#editable-svg)），复制一份改节点文字即可。
+2. **避免在句子中间生硬拼接代码碎片**：不同语言语序相反，把一句话拆成三段文字夹两个变量，翻译时很难重组通顺。
+3. **用机器或 AI 初翻时，把仓库规范写成明确约束**：AI 很擅长处理普通说明段落的初翻，但容易擅自改动 Front Matter 里的 `slug`、重写代码块里的注释或编造未出现的界面词。可以按上一篇介绍的[分层 `AGENTS.md` 规则](./ai-collaboration.mdx#directory-scoping)在 `i18n/en/AGENTS.md` 和术语表中明确列出不可改动的字段（`slug`、命令、配置键名、锚点 ID），人工审校时重点核对这些位置。
+
+## 自查清单 {#checklist}
+
+- 团队是否明确了哪一种语言作为唯一主源，避免两侧各自修改导致内容分叉？
+- 跨页引用的标题是否显式声明了相同的 `{#heading-id}`，切换语言后锚点依然有效？
+- 译文中的菜单路径、按钮名称和状态词是否对照过真实的目标语言界面？
+- 源文档增删代码示例、特殊值或警告提示后，对应译文是否在同一批次或发版前完成同步？
+- 新增页面和分类目录后，语言切换按钮和双向 `hreflang` 是否都能正常跳转，没有落到 404？
+
+下一步：源内容与多语言同步规则理顺后，进入发布章节对比[静态站点发布](../publishing/index.md)与[PDF 与 Word 离线导出](../publishing/offline-export.mdx)。

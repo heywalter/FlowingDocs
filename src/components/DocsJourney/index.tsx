@@ -159,29 +159,41 @@ export default function DocsJourney({ locale = 'zh', variant = 'hero' }: { local
 
   if (variant === 'hero') {
     return (
-      <section className={styles.journey} data-journey="hero" aria-label={tr('文档从源码到网页的生成流', 'Docs-as-Code Build Pipeline')}>
+      <section className={styles.journey} data-journey="hero" aria-label={tr('文档从源码到多端交付的生成流', 'Documentation source-to-delivery pipeline')}>
         <header className={styles.intro}>
-          <h1>{tr('文档怎样变成网页？', 'How do documents become a website?')}</h1>
+          <h1>{tr('一份源文件，怎样流转成网站与离线手册？', 'How does one source become a site and offline manuals?')}</h1>
           <p>
             {tr(
-              '源文件写内容，目录组织页面，主题决定外观。生成器把它们处理成可发布的网站文件。',
-              'Source files hold the content, navigation organizes pages, and the theme defines their appearance. A generator produces the website files.',
+              '以 Markdown、AsciiDoc 或 DITA 编写纯文本源内容，内容与样式分开维护，经由 Git 协作与校验，再按需要生成在线网站、离线 PDF 或可编辑 Word。',
+              'Author plain-text sources in Markdown, AsciiDoc or DITA with styling decoupled, review changes in Git, and build one source into a website, offline PDF or editable Word file.',
             )}
           </p>
         </header>
 
         <nav className={styles.topicLinks} aria-label={tr('按问题选择主题', 'Choose a topic')}>
-          <Link to={`${locale === 'en' ? '/en' : ''}/docs/markup/`}>
-            <strong>{tr('标记语言', 'Markup')}</strong>
-            <span>{tr('写法、表格与内容复用', 'Syntax, tables and reuse')}</span>
+          <Link to={`${locale === 'en' ? '/en' : ''}/docs/category/planning/`}>
+            <strong>{tr('规划与架构', 'Planning & IA')}</strong>
+            <span>{tr('目录组织、URL 与调研', 'Structure, URLs and research')}</span>
           </Link>
-          <Link to={`${locale === 'en' ? '/en' : ''}/docs/information-design/`}>
+          <Link to={`${locale === 'en' ? '/en' : ''}/docs/category/markup/`}>
+            <strong>{tr('写作与标记', 'Writing & markup')}</strong>
+            <span>{tr('编辑器、语法与图表资产', 'Editors, syntax and visuals')}</span>
+          </Link>
+          <Link to={`${locale === 'en' ? '/en' : ''}/docs/category/information-design/`}>
             <strong>{tr('信息表达', 'Information design')}</strong>
-            <span>{tr('内容、步骤与排版', 'Content, steps and layout')}</span>
+            <span>{tr('概念、步骤、参考与排错', 'Concepts, tasks and triage')}</span>
           </Link>
-          <Link to={`${locale === 'en' ? '/en' : ''}/docs/publishing/`}>
-            <strong>{tr('文档发布', 'Publishing')}</strong>
-            <span>{tr('工具选择与维护成本', 'Tools and maintenance')}</span>
+          <Link to={`${locale === 'en' ? '/en' : ''}/docs/category/workflow/`}>
+            <strong>{tr('协作与版本', 'Workflow & Git')}</strong>
+            <span>{tr('Git、自动检查、AI 与双语', 'Git, CI, AI rules and i18n')}</span>
+          </Link>
+          <Link to={`${locale === 'en' ? '/en' : ''}/docs/category/publishing/`}>
+            <strong>{tr('发布与交付', 'Publishing & export')}</strong>
+            <span>{tr('网页、PDF/Word、API 与搜索', 'Web, PDF/Word, APIs and search')}</span>
+          </Link>
+          <Link to={`${locale === 'en' ? '/en' : ''}/docs/category/operations/`}>
+            <strong>{tr('维护与演进', 'Upkeep & migration')}</strong>
+            <span>{tr('反馈巡检、废弃下线与迁移', 'Feedback, deprecation and migration')}</span>
           </Link>
         </nav>
         <AssemblyLoop locale={locale} />
@@ -193,8 +205,12 @@ export default function DocsJourney({ locale = 'zh', variant = 'hero' }: { local
               {tr('文档标记语言演练', 'Document Markup Workshop')}
               <ArrowRightIcon />
             </Link>
-            <Link to={`${locale === 'en' ? '/en' : ''}/docs/publishing/`}>
-              {tr('静态生成器选型指南', 'Publishing Toolchain Guide')}
+            <Link to={`${locale === 'en' ? '/en' : ''}/docs/workflow/`}>
+              {tr('Git 版本协作', 'Git Workflow')}
+              <ArrowRightIcon />
+            </Link>
+            <Link to={`${locale === 'en' ? '/en' : ''}/docs/publishing/offline-export/`}>
+              {tr('导出 PDF 与 Word', 'Export PDF & Word')}
               <ArrowRightIcon />
             </Link>
           </div>
@@ -223,13 +239,13 @@ export default function DocsJourney({ locale = 'zh', variant = 'hero' }: { local
           </p>
         </div>
 
-        <p className={styles.simulationNote}>{tr('本页只演示状态变化，不会真正构建或部署站点。', 'This page simulates state changes; it does not build or deploy a site.')}</p>
+        <p className={styles.simulationNoteTop}>{tr('本页只演示状态变化，不会真正构建或部署站点。', 'This page simulates state changes; it does not build or deploy a site.')}</p>
         <div className={styles.stage} data-running={running}>
           <Scene running={running} reduced={reduced} locale={locale} />
 
           {/* 1. Source & Config Workspace */}
           <div className={styles.sourceColumn}>
-            <div className={styles.sourceCard}>
+            <div className={styles.sourceCard} data-pipeline-node="source">
               <div className={styles.tabBar}>
                 <button
                   type="button"
@@ -316,7 +332,7 @@ export default function DocsJourney({ locale = 'zh', variant = 'hero' }: { local
 
           {/* 2. Static Generator Engine Center */}
           <div className={styles.engineColumn}>
-            <div className={styles.engineCard}>
+            <div className={styles.engineCard} data-pipeline-node="engine">
               <div className={styles.engineStatus}>
                 <div className={styles.engineTitle}>
                   <GearIcon />
@@ -410,7 +426,7 @@ export default function DocsJourney({ locale = 'zh', variant = 'hero' }: { local
 
           {/* 3. Live Browser Viewport */}
           <div className={styles.resultColumn}>
-            <div className={`${styles.browserCard} ${isDeploying || deploySuccess ? styles.deployShimmer : ''}`}>
+            <div className={`${styles.browserCard} ${isDeploying || deploySuccess ? styles.deployShimmer : ''}`} data-pipeline-node="result">
               <div className={styles.browserBar}>
                 <div className={styles.trafficLights}>
                   <span className={styles.dotRed} />
@@ -432,75 +448,50 @@ export default function DocsJourney({ locale = 'zh', variant = 'hero' }: { local
                     <div className={styles.viewport3DStage}>
                       {running && <div className={styles.laserScanline} />}
                       <div className={styles.explodedBox} data-snapping={running}>
-                        {/* Layer 1: Bottom - Skeleton & Routes */}
-                        <div className={`${styles.explodedLayer} ${styles.layerBottom}`}>
-                          <span className={styles.layerTag}>{tr('第 1 层：sidebars.ts（目录）', 'Layer 1: sidebars.ts (navigation)')}</span>
-                          <div className={styles.layerBottomTree}>
-                            <div>├── docs/</div>
-                            {shown.order.map(id => (
-                              <div key={id} style={{ paddingLeft: 12 }}>
-                                └──
-                                {' '}
-                                {id === 'start' ? '● ' : '○ '}
-                                {id}
-                                .md (
-                                {pageLabel(id, locale)}
-                                )
-                              </div>
-                            ))}
-                            <div style={{ marginTop: 4, color: 'var(--muted)', fontSize: 10 }}>
-                              {tr('➔ 根据配置生成 /docs/ 页面路径', '➔ Generate page routes from the configuration')}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Layer 2: Middle - Markdown AST Content */}
-                        <div className={`${styles.explodedLayer} ${styles.layerMiddle}`}>
-                          <span className={styles.layerTag}>{tr('第 2 层：Markdown（正文）', 'Layer 2: Markdown (content)')}</span>
-                          <div className={styles.layerMiddleContent}>
-                            <h4>
-                              #
-                              {shown.title || tr('未命名文档', 'Untitled')}
-                            </h4>
-                            <p>
-                              ##
-                              {tr('环境预检', 'Pre-flight')}
-                              {' '}
-                              {tr('· 3306 端口 & 目录权限', '· Port 3306 & Permissions')}
-                            </p>
-                            <p>
-                              ##
-                              {tr('操作流程', 'Steps')}
-                              {' '}
-                              · mysqld --initialize
-                            </p>
-                            <div style={{ marginTop: 6, fontSize: 10, color: 'var(--accent)' }}>
-                              {tr('✔ 纯文本数据，内容排版彻底解耦', '✔ Pure markup, decoupling content & style')}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Layer 3: Top - Glass Theme UI */}
+                        {/* Layer 3: Top - Theme & Style Shell */}
                         <div
                           className={`${styles.explodedLayer} ${styles.layerTop}`}
                           style={{ '--demo-accent': shown.color, '--demo-accent-text': textTone(shown.color) } as React.CSSProperties}
                         >
-                          <span className={styles.layerTag}>{tr('Layer 3: Design Tokens (主题外壳)', 'Layer 3: Design Tokens (Theme Shell)')}</span>
-                          <div className={styles.layerTopUI}>
-                            <span>FlowingDocs Theme</span>
-                            <span style={{ width: 10, height: 10, borderRadius: '50%', background: shown.color }} />
+                          <div className={styles.layerHeaderRow}>
+                            <span className={styles.layerTag}>{tr('第 3 层：主题外壳（Design Tokens）', 'Layer 3: Theme Shell (Design Tokens)')}</span>
+                            <span className={styles.layerThemeMeta}>
+                              <span style={{ width: 9, height: 9, borderRadius: '50%', background: shown.color, display: 'inline-block' }} />
+                              <span>{shown.color}</span>
+                              <span>·</span>
+                              <span>{shown.compact ? tr('紧凑行距', 'Compact') : tr('标准行距', 'Relaxed')}</span>
+                            </span>
                           </div>
-                          <div style={{ marginTop: 8, fontSize: 11, color: 'var(--ink)' }}>
-                            <div>
-                              {tr('主题品牌色: ', 'Accent: ')}
-                              <strong>{shown.color}</strong>
+                          <div className={styles.layerSummaryLine}>
+                            {tr('控制导航外观、品牌色与排版行距，编译期与正文装配', 'Controls chrome, accent color and line spacing; assembled at build time')}
+                          </div>
+                        </div>
+
+                        {/* Layer 2: Middle - Markdown Content */}
+                        <div className={`${styles.explodedLayer} ${styles.layerMiddle}`}>
+                          <span className={styles.layerTag}>{tr('第 2 层：Markdown 正文', 'Layer 2: Markdown Content')}</span>
+                          <div className={styles.layerMiddleContent}>
+                            <h4>{`# ${shown.title || tr('未命名文档', 'Untitled')}`}</h4>
+                            <p>{`## ${tr('环境预检', 'Pre-flight')} · ## ${tr('操作流程', 'Steps')} · mysqld --initialize`}</p>
+                            <div className={styles.layerAccentNote}>
+                              {tr('✔ 纯文本标记，内容与排版分离', '✔ Pure markup, decoupling content & style')}
                             </div>
+                          </div>
+                        </div>
+
+                        {/* Layer 1: Bottom - Navigation & Routes */}
+                        <div className={`${styles.explodedLayer} ${styles.layerBottom}`}>
+                          <span className={styles.layerTag}>{tr('第 1 层：sidebars.ts（目录与路由）', 'Layer 1: sidebars.ts (Routes)')}</span>
+                          <div className={styles.layerBottomTree}>
                             <div>
-                              {tr('排版行距: ', 'Spacing: ')}
-                              {shown.compact ? tr('紧凑', 'Compact') : tr('标准', 'Relaxed')}
-                            </div>
-                            <div style={{ marginTop: 6, fontSize: 10, color: '#10b981' }}>
-                              {tr('● 编译期一次性烘焙装配 (Snap Assembly)', '● Baked at compile time')}
+                              {'docs/ → '}
+                              {shown.order.map((id, i) => (
+                                <span key={id}>
+                                  {i > 0 ? ' · ' : ''}
+                                  {id === 'start' ? '● ' : '○ '}
+                                  {`${id}.md (${pageLabel(id, locale)})`}
+                                </span>
+                              ))}
                             </div>
                           </div>
                         </div>
@@ -590,9 +581,9 @@ export default function DocsJourney({ locale = 'zh', variant = 'hero' }: { local
                   className={styles.btn3D}
                   data-active={is3D}
                   onClick={() => setIs3D(!is3D)}
-                  title={tr('切换 3D 空间图层拆解视角', 'Toggle 3D exploded view')}
+                  title={tr('切换网页视图与三层结构拆解视图', 'Toggle page preview and layered structure view')}
                 >
-                  <span>{is3D ? tr('3D 拆解', '3D') : tr('平面视角', '2D')}</span>
+                  <span>{is3D ? tr('分层拆解', 'Layered') : tr('网页视图', 'Page')}</span>
                 </button>
 
                 <select

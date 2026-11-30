@@ -158,7 +158,7 @@ const config: Config = {
     prism: {
       theme: themes.oneLight, // Light code-block theme
       darkTheme: themes.oneDark, // Dark code-block theme
-      additionalLanguages: ['bash', 'json', 'java', 'python', 'php', 'graphql', 'rust', 'toml', 'protobuf', 'diff'],
+      additionalLanguages: ['bash', 'json', 'java', 'python', 'php', 'graphql', 'rust', 'toml', 'protobuf', 'diff', 'lua', 'nginx'],
       defaultLanguage: 'javascript',
       magicComments: [
         {
@@ -203,6 +203,8 @@ const config: Config = {
         docs: {
           path: 'docs', // Docs markdown directory
           sidebarPath: 'sidebars.ts', // Sidebar config for docs
+          editUrl: 'https://github.com/heywalter/flowingdocs/edit/main/',
+          editLocalizedFiles: true,
         },
         blog: false, // Disables the default blog
         theme: {

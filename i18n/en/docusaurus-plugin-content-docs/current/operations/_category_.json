@@ -1,0 +1,10 @@
+{
+  "label": "Maintenance and evolution",
+  "position": 7,
+  "link": {
+    "type": "generated-index",
+    "slug": "/category/operations",
+    "title": "Maintenance and evolution",
+    "description": "Long-term work after launch: reader feedback, periodic audits, feature deprecation and legacy migration."
+  }
+}
