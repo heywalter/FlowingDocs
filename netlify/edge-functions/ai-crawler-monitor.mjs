@@ -71,6 +71,8 @@ function resolvePosthogHost() {
 }
 
 export default async (request, context) => {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return
+
   const ua = (request.headers.get('user-agent') || '').slice(0, MAX_UA_LENGTH)
   const bot = BOT_RULES.find(rule => rule.re.test(ua))
 
@@ -128,7 +130,6 @@ export default async (request, context) => {
 
 export const config = {
   path: '/*',
-  method: ['GET', 'HEAD'],
   // Exclude static assets for both Docusaurus (flowingdocs.com) and Next.js (tapstate.dev).
   // Keeps HTML pages, /llms.txt, /llms-full.txt, /llms/*, /sitemap.xml, and /robots.txt tracked.
   excludedPath: [
