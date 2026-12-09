@@ -33,6 +33,7 @@
     "/blog/dsh-domain-proxy-open-source/": "/llms/zh/blog/dsh-domain-proxy-open-source.md",
     "/blog/interesting-information-design-traps/": "/llms/zh/blog/interesting-information-design-traps.md",
     "/blog/nextcloud-self-hosted-cloud-storage/": "/llms/zh/blog/nextcloud-self-hosted-cloud-storage.md",
+    "/blog/rag-content-governance/": "/llms/zh/blog/rag-content-governance.md",
     "/blog/why-i-started-this-blog/": "/llms/zh/blog/why-i-started-this-blog.md",
     "/en/docs/": "/llms/en/docs/index.md",
     "/en/docs/planning/": "/llms/en/docs/planning.md",
@@ -67,6 +68,7 @@
     "/en/blog/dsh-domain-proxy-open-source/": "/llms/en/blog/dsh-domain-proxy-open-source.md",
     "/en/blog/interesting-information-design-traps/": "/llms/en/blog/interesting-information-design-traps.md",
     "/en/blog/nextcloud-self-hosted-cloud-storage/": "/llms/en/blog/nextcloud-self-hosted-cloud-storage.md",
+    "/en/blog/rag-content-governance/": "/llms/en/blog/rag-content-governance.md",
     "/en/blog/why-i-started-this-blog/": "/llms/en/blog/why-i-started-this-blog.md"
   },
   "tagAlternates": {
