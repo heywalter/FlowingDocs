@@ -24,6 +24,7 @@
     "/docs/operations/": "/llms/zh/docs/operations.md",
     "/docs/operations/migration/": "/llms/zh/docs/operations/migration.md",
     "/blog/ai-content-review-with-codex/": "/llms/zh/blog/ai-content-review-with-codex.md",
+    "/blog/ai-crawler-monitoring-netlify-posthog/": "/llms/zh/blog/ai-crawler-monitoring-netlify-posthog.md",
     "/blog/ai-docs-engineering-practice/": "/llms/zh/blog/ai-docs-engineering-practice.md",
     "/blog/antigravity-context-monitor-open-source/": "/llms/zh/blog/antigravity-context-monitor-open-source.md",
     "/blog/building-a-docusaurus-blog/": "/llms/zh/blog/building-a-docusaurus-blog.md",
@@ -59,6 +60,7 @@
     "/en/docs/operations/": "/llms/en/docs/operations.md",
     "/en/docs/operations/migration/": "/llms/en/docs/operations/migration.md",
     "/en/blog/ai-content-review-with-codex/": "/llms/en/blog/ai-content-review-with-codex.md",
+    "/en/blog/ai-crawler-monitoring-netlify-posthog/": "/llms/en/blog/ai-crawler-monitoring-netlify-posthog.md",
     "/en/blog/ai-docs-engineering-practice/": "/llms/en/blog/ai-docs-engineering-practice.md",
     "/en/blog/antigravity-context-monitor-open-source/": "/llms/en/blog/antigravity-context-monitor-open-source.md",
     "/en/blog/building-a-docusaurus-blog/": "/llms/en/blog/building-a-docusaurus-blog.md",
@@ -296,6 +298,14 @@
       "zh-Hans": "/blog/tags/docusaurus/",
       "en": "/en/blog/tags/docusaurus/"
     },
+    "/blog/tags/geo/": {
+      "zh-Hans": "/blog/tags/geo/",
+      "en": "/en/blog/tags/geo/"
+    },
+    "/en/blog/tags/geo/": {
+      "zh-Hans": "/blog/tags/geo/",
+      "en": "/en/blog/tags/geo/"
+    },
     "/blog/tags/giscus/": {
       "zh-Hans": "/blog/tags/giscus/",
       "en": "/en/blog/tags/giscus/"
@@ -335,6 +345,14 @@
     "/en/blog/tags/opencodex/": {
       "zh-Hans": "/blog/tags/opencodex/",
       "en": "/en/blog/tags/opencodex/"
+    },
+    "/blog/tags/post-hog/": {
+      "zh-Hans": "/blog/tags/post-hog/",
+      "en": "/en/blog/tags/post-hog/"
+    },
+    "/en/blog/tags/post-hog/": {
+      "zh-Hans": "/blog/tags/post-hog/",
+      "en": "/en/blog/tags/post-hog/"
     },
     "/blog/tags/rag/": {
       "zh-Hans": "/blog/tags/rag/",

@@ -131,7 +131,7 @@ export default async (request, context) => {
 
 export const config = {
   path: '/*',
-  // Exclude static assets for both Docusaurus (flowingdocs.com) and Next.js (tapstate.dev).
+  // Exclude static assets for both Docusaurus (flowingdocs.com) and Next.js static-export docs sites.
   // Keeps HTML pages, /llms.txt, /llms-full.txt, /llms/*, /sitemap.xml, and /robots.txt tracked.
   excludedPath: [
     '/assets/*',
