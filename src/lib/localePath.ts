@@ -14,7 +14,7 @@ export const tagPairs: [string, string][] = [
   ['用户体验', 'user-experience'], ['信息设计', 'information-design'],
   ['案例分析', 'case-studies'], ['视觉层级', 'visual-hierarchy'], ['交互设计', 'interaction-design'],
 ]
-export const sharedTags = new Set(['ai', 'algolia', 'asciidoc', 'codex', 'deep-seek', 'docker', 'docusaurus', 'giscus', 'mac-os', 'netlify', 'nextcloud', 'opencodex', 'rag'])
+export const sharedTags = new Set(['ai', 'algolia', 'asciidoc', 'codex', 'deep-seek', 'docker', 'docusaurus', 'geo', 'giscus', 'mac-os', 'netlify', 'nextcloud', 'opencodex', 'post-hog', 'rag'])
 
 export function alternateLocalePath(pathname: string, english: boolean): string {
   const path = pathname.replace(/^\/en(?=\/|$)/, '') || '/'
