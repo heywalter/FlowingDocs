@@ -18,7 +18,7 @@ This post does not publish recovery scripts or exploit code. Instead, it walks t
 
 <!--truncate-->
 
-## Building a realistic mock page to test against
+## Setting up the mock page and screenshots
 
 To avoid touching any real customer or staging credentials—while still mirroring how bilingual documentation teams actually work—I built a local mock SaaS database configuration page with an English/Chinese UI toggle and filled in three fields writers redact every day:
 
@@ -36,7 +36,7 @@ Next, I used an everyday screenshot tool to capture English and Chinese versions
 
 At a glance, all three versions look completely illegible—the kind of redaction most doc reviews would approve without a second thought.
 
-## Light 4×4 mosaic: unreadable by eye, nearly recovered in full
+## Light 4×4 mosaic barely holds up
 
 Tier 1 represents the light-to-moderate mosaic setting most screenshot apps default to (roughly `4 × 4 px` per block). Staring at the screen, you cannot read any of the three values. Yet far more low-frequency stroke geometry survives than your eyes register.
 
@@ -53,11 +53,11 @@ Checked character by character against the ground truth, all three fields collap
 
 - **Host (IPv4)**: Searching the full `2^32` IPv4 address space (including reserved ranges), **rank #1 was `10.24.138.75`** (12/12 exact).
 - **Password**: Searching a 78-character alphabet (uppercase, lowercase, digits, and 16 common password symbols) with no dictionary and no length supplied as input—inferring the candidate length range from total pixel width and running a heuristic beam search rather than an exhaustive enumeration—**rank #1 among evaluated candidates was `Pg#2026Sync`** (11/11 exact; rank #2, `Pg#2028Sync`, was off by a single digit).
-- **Agent API Token**: The real entropy comes from the 20-character random body (`62^20 ≈ 7.0 × 10^35`, roughly 119 bits). Without assuming the `cb_live_` prefix format, running blind 63-way matching on all 28 slots landed **27/28 exact at Top-1 (96.4%)**, including 19/20 on the random body. The sole miss (`I` vs `1` at the end) placed second, bringing **Top-2 coverage to 28/28 (100%)**.
+- **Agent API Token**: The real entropy comes from the 20-character random body (`62^20 ≈ 7.0 × 10^35`, roughly 119 bits). Without assuming the `cb_live_` prefix format, running blind 63-way matching on all 28 slots returned `cb_live_9f4K2m7XpQ8vN3rW6tYI` as the top candidate—27 of 28 characters exact (96.4%, including 19/20 on the random body). The only miss was the final character, where the true `1` ranked second behind `I` (putting Top-2 coverage at 28/28). In a monospace font, visually similar candidates for that thin vertical stroke narrow down to just a handful of characters (`I`, `1`, `l`, `t`). Enumerating those few options takes two or three tries, making the practical exposure virtually identical to a plaintext leak.
 
 The quick default mosaic most of us drag across screenshots looks safe, but it offers almost no protection against straightforward pixel matching.
 
-## Coarse 8×8 mosaic: the short password held, the 28-char token didn't
+## Why the API token broke before the password at 8×8
 
 When light pixelation fails, the obvious instinct is to crank up the block size. Tier 2 doubled each mosaic cell to roughly `8 × 8 px`—more than half the `12–15 px` text height, leaving only 2 to 3 vertical blocks per character.
 
@@ -89,7 +89,7 @@ This is a major blind spot for technical documentation. The most sensitive mater
 
 One boundary note on single vs bilingual screenshots: all three rounds used an English/Chinese screenshot pair, and we did not run a separate single-image benchmark. On a single capture, Tier 1 (`4 × 4`) still retains far too much stroke detail to be safe. Tier 2 (`8 × 8`) loses the offset sample rows from the second capture—which typically makes recovery harder, so the paired Top-K numbers should not be carried over directly to a single image—yet IP dot valleys, string width, and monospace token slot positions still leak.
 
-## Heavy Gaussian blur (σ ≈ 11 px): characters fade, edges and shapes still leak
+## What still leaks under heavy Gaussian blur
 
 For Tier 3, I pushed Gaussian blur all the way to `σ ≈ 11 px`, flattening the entire redacted strip down to just `22–27` gray levels out of 255. Visually, it is little more than a faint gray cloud.
 
@@ -97,7 +97,7 @@ To keep the risk assessment grounded: within the tested `15 px` font, rendering 
 
 Even at this heavy blur level, the audit surfaced two practical leaks that show up all the time in real documentation workflows.
 
-### A 2–3 px drag slip leaves leading strokes outside the blur
+### Dragging the box a few pixels off
 
 When maintaining localized docs, writers typically draw blur boxes by hand on the English and Chinese screenshots separately. Every extra hand-drawn box doubles the chance of a slight miss—starting the cursor just 2 to 3 pixels too far right leaves the edge of the first character exposed outside the blur zone:
 
@@ -107,7 +107,7 @@ When maintaining localized docs, writers typically draw blur boxes by hand on th
 
 You do not even need both captures to piece those clues together—the 2–3 px slip in the Chinese screenshot alone exposes the leading `1` of the host IP and a capital vertical stem (`P/B/D/E/H/K/R`) on the password, while both versions leave a curved leading stroke consistent with `c`, `o`, or `e` on the token. Publishing two hand-redacted versions of the same real credentials doubles the odds of a slip, and if the two boxes drift in opposite directions, exposed fragments can also complement each other.
 
-### Even cleanly covered, length and structure stay visible
+### Length and structure still show through
 
 Even with zero edge slips, Gaussian blur preserves low-frequency ink distribution faithfully:
 
@@ -118,7 +118,7 @@ Even with zero edge slips, Gaussian blur preserves low-frequency ink distributio
 - **String width and profile mismatch**: Aligning against plain-text fields on the same form yields a host width of roughly `91 px` (consistent with a 12-character IPv4; actual width `88 px`). Because ink density leans heavier on the right than the left, it diverges sharply from a typical left-heavy `192.168.1.10` control template, pushing that kind of hypothesis down in rank. A single control curve does not rule out an entire `/16` range on its own, but it shows how much macro structure still leaks through heavy blur.
 - **Token prefix vs random body**: The horizontal ink curve shows a distinct density step around `x ≈ 74 px`. Without recovering a single character, you can tell the token consists of an ~8-character low-density prefix followed by a ~20-character high-density random body—and dividing total width by the monospace pitch nails the exact 28-character length.
 
-## Side-by-side summary
+## Summary of the three rounds
 
 | Method | Visual profile | Zero-dictionary recovery | Main risk | Verdict |
 | --- | --- | --- | --- | --- |
@@ -127,7 +127,7 @@ Even with zero edge slips, Gaussian blur preserves low-frequency ink distributio
 | **Heavy Gaussian blur** | `σ ≈ 11 px` faint gray strip | Pipeline struggles to separate single chars | Manual drag slips; leaks width, profile, and prefix split | Avoid if possible |
 | **Placeholders / solid fill** | Synthetic values or oversized flattened box | Nothing recoverable in that bitmap region | Still audit source files and publishing history | Recommended |
 
-## Safer defaults for documentation screenshots
+## Practical habits for doc screenshots
 
 After running these tests, I updated my own checklist for capturing and reviewing documentation screenshots, ranked from cleanest to fallback:
 
@@ -135,7 +135,7 @@ After running these tests, I updated my own checklist for capturing and reviewin
 
 <p className="article-banner-caption">Common redaction methods ranked by safety. Note the second row: a semi-transparent black marker looks solid on the left, yet boosting exposure and contrast brings the underlying text straight back on the right.</p>
 
-### Replace secrets with synthetic placeholders before capturing
+### Use fake values before you capture
 
 The safest—and best-looking—fix is never letting real credentials appear on screen in the first place:
 
@@ -145,7 +145,7 @@ The safest—and best-looking—fix is never letting real credentials appear on 
 
 If you only need to rescue a screenshot on a staging page that already has live settings loaded, you can press `F12`, temporarily edit the visible DOM text in DevTools, and capture immediately—just verify the real value does not reappear in a tooltip, URL bar, or sidebar. Treat DOM editing as a quick capture workaround, not data hygiene; starting from a clean sandbox or synthetic configuration is always safer.
 
-### On existing screenshots, use an oversized opaque box—never a black marker
+### Cover existing screenshots with a solid box, not a black marker
 
 When an engineer or customer hands you an existing screenshot that you cannot recapture, cover the sensitive area with a solid rectangle—and watch out for one notorious trap:
 
@@ -153,7 +153,7 @@ When an engineer or customer hands you an existing screenshot that you cannot re
 
 To redact an existing image safely, hit all three checks: use a **`100%` opaque solid rectangle** (soft neutral gray or slate blends into UI cards far better than harsh black); **intentionally stretch the box across the full field width** so string length disappears too; and **export a flattened bitmap (PNG or WebP)** so no readable pixels remain in that region—never share layered PDFs or editable project files.
 
-### If you must blur or pixelate, size against exported bitmap pixels
+### Reference numbers if you have to use blur
 
 If a brand or compliance template insists on blur or mosaic, do not eyeball the slider. The table below is an **unvalidated conservative starting point, not a guaranteed safe threshold**—we only tested `σ ≈ 11 px` on roughly `15 px` text under one font and export pipeline, and it still leaked edge and macro clues. All values refer to **physical pixels in the final exported bitmap**, not CSS pixels (on a 2x Retina capture, `15 CSS px` text spans `30` bitmap pixels). Retest against your own typeface, size, and DPR before adopting any rule:
 
@@ -163,7 +163,7 @@ If a brand or compliance template insists on blur or mosaic, do not eyeball the 
 | **Block mosaic** | Avoid; if forced, cell width `≥` text height | Same (scale proportionally with bitmap text height) | Avoid on monospace fields (tokens, keys, CLI blocks) |
 | **Bilingual pairs** | Never hand-draw separate boxes over the same real secret | Same as left | Prevents offset sampling and doubled slip risk |
 
-### Check the margins and everything outside the PNG before shipping
+### Check the edges and source files before publishing
 
 Before merging a screenshot PR, scan beyond the password box. Account emails and avatars in the top-right nav bar, tenant or workspace IDs in the browser URL bar, and hostnames or local paths in terminal prompts (like `/Users/<your-name>/...`) can tie a public guide right back to real people and internal infrastructure. Check the pipeline outside the bitmap too: make sure unredacted originals or layered source files did not land in PR attachments or git history, and review image filenames, `alt` text, and stale CDN caches for lingering real values.
 
