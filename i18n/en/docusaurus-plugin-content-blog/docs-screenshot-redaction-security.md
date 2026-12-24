@@ -18,6 +18,20 @@ This post does not publish recovery scripts or exploit code. Instead, it walks t
 
 <!--truncate-->
 
+<video
+  controls
+  playsInline
+  preload="metadata"
+  poster="https://img.flowingdocs.com/videos/docs-screenshot-redaction-en-poster.jpg"
+  aria-label="66-second video walkthrough of the screenshot redaction test"
+  style={{ width: '100%', aspectRatio: '16 / 9', borderRadius: '10px', backgroundColor: '#0b0f14', display: 'block', margin: '0 auto 0.5rem' }}
+>
+  <source src="https://img.flowingdocs.com/videos/docs-screenshot-redaction-en.mp4" type="video/mp4" />
+  Your browser does not support embedded HTML5 video. You can <a href="https://img.flowingdocs.com/videos/docs-screenshot-redaction-en.mp4">open the MP4 directly</a>.
+</video>
+
+<p className="article-banner-caption">66-second walkthrough covering the key findings from all three redaction tests and safer defaults.</p>
+
 ## Setting up the mock page and screenshots
 
 To avoid touching any real customer or staging credentials—while still mirroring how bilingual documentation teams actually work—I built a local mock SaaS database configuration page with an English/Chinese UI toggle and filled in three fields writers redact every day:

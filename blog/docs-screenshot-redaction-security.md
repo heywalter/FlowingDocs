@@ -18,6 +18,20 @@ tags: [技术写作, 文档安全, 信息设计, 实践复盘, 写作规范]
 
 <!--truncate-->
 
+<video
+  controls
+  playsInline
+  preload="metadata"
+  poster="https://img.flowingdocs.com/videos/docs-screenshot-redaction-zh-poster.jpg"
+  aria-label="文档截图打码安全实测 66 秒视频速览"
+  style={{ width: '100%', aspectRatio: '16 / 9', borderRadius: '10px', backgroundColor: '#0b0f14', display: 'block', margin: '0 auto 0.5rem' }}
+>
+  <source src="https://img.flowingdocs.com/videos/docs-screenshot-redaction-zh.mp4" type="video/mp4" />
+  你的浏览器暂不支持 HTML5 视频播放，可直接打开 <a href="https://img.flowingdocs.com/videos/docs-screenshot-redaction-zh.mp4">视频链接</a> 观看。
+</video>
+
+<p className="article-banner-caption">66 秒视频速览：完整看一遍三轮打码盲测的关键现象与脱敏建议。</p>
+
 ## 准备模拟页面和测试截图
 
 为了不碰任何线上真实数据，同时还原日常中英文双语文档的工作流，我在本地写了一个支持中英文切换的模拟 SaaS 数据库配置页，往表单里填了三类最常需要遮挡的字段：
